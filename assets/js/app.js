@@ -1089,7 +1089,7 @@ function renderPush() {
   else if (on) { st.classList.add('ok'); st.textContent = `켜짐 · ${leadText(push.leads)}`; }
   else st.textContent = '꺼짐';
   $('#pushLeadsRow').hidden = support !== 'ok';
-  $('#pushTestRow').hidden = !on && !$('#pushMsg').textContent;
+  $('#pushTestRow').hidden = !on;
   fill($('#pushLeads'),
     ...LEAD_OPTIONS.map(([min, label]) => h('button', {
       type: 'button', 'aria-pressed': push.leads.includes(min) ? 'true' : 'false',
@@ -1138,10 +1138,34 @@ function toast(text, action, onAction, ms = 5000) {
   el.replaceChildren(h('span', null, text));
   if (action) el.append(h('button', { type: 'button', onclick: () => { onAction(); hideToast(); } }, action));
   el.hidden = false;
+  // 설정 같은 창(모달)이 열려 있어도 그 위에 보이게 최상위 층(popover)으로 띄움 (지원 안 하는 브라우저는 그냥 표시)
+  if (el.showPopover) { try { el.hidePopover(); } catch { /* 닫혀 있음 */ } try { el.showPopover(); } catch { /* 무시 */ } }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, ms);
 }
-function hideToast() { $('#toast').hidden = true; }
+function hideToast() {
+  const el = $('#toast');
+  el.hidden = true;
+  if (el.hidePopover) try { el.hidePopover(); } catch { /* 닫혀 있음 */ }
+}
+
+// 설정 화면의 안내 문구(연결했어요 · 불러오는 중… · 오류)는 칸 아래 글자 대신 하단 알림으로 보여 줌
+// 각 기능은 그대로 #…Msg 에 글을 쓰고, 여기서 바뀐 글을 알림으로 옮긴다
+const TOAST_MSGS = ['tokenMsg', 'feedMsg', 'canvasFileMsg', 'originMsg', 'lmsMsg', 'pushMsg', 'widgetMsg', 'calMsg', 'copyMsg', 'importMsg'];
+function routeMsgsToToast() {
+  for (const id of TOAST_MSGS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    let last = '';
+    new MutationObserver(() => {
+      const text = el.textContent.trim();
+      if (!text || text === last) { last = text; return; }
+      last = text;
+      const err = el.classList.contains('err');
+      toast(text, null, null, err ? 8000 : text.endsWith('…') ? 30000 : 4000);   // 진행 중 문구는 끝날 때까지
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+  }
+}
 
 /* ───── 과제 상세 패널 ───── */
 // 과목: 색 점 목록에서 고르거나 새로 추가
@@ -1662,6 +1686,7 @@ function bind() {
   $$('#modeBtn .ms-opt').forEach(o => o.addEventListener('click', () => { if ((o.dataset.m === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }));
   $('#btnFriends').addEventListener('click', openFriends);
   initSwipe();
+  routeMsgsToToast();
   $('#friendsClose').addEventListener('click', () => $('#friendsDialog').close());
   // 창(설정 · 친구 · 공지 · 과목 수정 등) 바깥을 누르면 닫기
   // 창 안에서 누르기 시작해 바깥에서 뗀 경우(글자 고르기 등)는 닫지 않음
