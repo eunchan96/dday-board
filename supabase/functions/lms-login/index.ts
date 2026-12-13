@@ -112,9 +112,9 @@ async function createToken(id: string, pw: string) {
     throw new StepError("wrong_credentials");
   }
 
-  // 2) 스마트캠퍼스로 넘어가기 (예전 주소 lms.ssu.ac.kr 도 시도)
+  // 2) 스마트캠퍼스로 넘어가기 (lms.ssu.ac.kr 쪽이 동작, canvas 쪽은 예비)
   let cc: { res: Response; url: string; text: string } | null = null;
-  for (const host of [CANVAS, "https://lms.ssu.ac.kr"]) {
+  for (const host of ["https://lms.ssu.ac.kr", CANVAS]) {
     try {
       const r = await b.fetch(`${host}/xn-sso/gw-cb.php?sToken=${encodeURIComponent(sToken)}&sIdno=${encodeURIComponent(id)}`, { headers: { Referer: ssoReferer } });
       if (r.url.includes("/learningx/login/from_cc")) { cc = r; break; }
@@ -145,19 +145,30 @@ async function createToken(id: string, pw: string) {
   const me = await b.fetch(`${CANVAS}/api/v1/users/self`, { headers: { Accept: "application/json" } });
   if (me.res.status !== 200) { console.log("canvas session check", me.res.status); throw new StepError("canvas_login_failed"); }
 
-  // 4) 액세스 토큰 만들기
+  // 4) 액세스 토큰 만들기 (학교 Canvas 버전에 따라 주소가 달라서 차례로 시도)
+  let userId = "self";
+  try { userId = String(JSON.parse(me.text.replace(/^while\(1\);/, "")).id ?? "self"); } catch { /* self */ }
   const csrf = decodeURIComponent(b.get("_csrf_token", "canvas.ssu.ac.kr") ?? "");
-  const made = await b.fetch(`${CANVAS}/api/v1/users/self/tokens`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "X-CSRF-Token": csrf, "X-Requested-With": "XMLHttpRequest", Referer: `${CANVAS}/profile/settings`, Origin: CANVAS },
-    body: new URLSearchParams({ "token[purpose]": "S-DAY" }),
-  });
+  const tries: [string, URLSearchParams][] = [
+    [`/api/v1/users/self/tokens`, new URLSearchParams({ "token[purpose]": "S-DAY" })],
+    [`/api/v1/users/${userId}/tokens`, new URLSearchParams({ "token[purpose]": "S-DAY" })],
+    [`/profile/tokens`, new URLSearchParams({ "access_token[purpose]": "S-DAY", "purpose": "S-DAY" })],
+  ];
   let token: string | undefined;
-  try {
-    const d = JSON.parse(made.text.replace(/^while\(1\);/, ""));
-    token = typeof d?.token === "string" && d.token.length > 20 ? d.token : undefined;   // 만든 직후 응답에만 전체 값이 들어 있음
-  } catch { /* 아래에서 처리 */ }
-  if (!token || typeof token !== "string") { console.log("token create", made.res.status); throw new StepError("token_create_failed"); }
+  for (const [path, form] of tries) {
+    const made = await b.fetch(`${CANVAS}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "X-CSRF-Token": csrf, "X-Requested-With": "XMLHttpRequest", Referer: `${CANVAS}/profile/settings`, Origin: CANVAS },
+      body: form,
+    });
+    try {
+      const d = JSON.parse(made.text.replace(/^while\(1\);/, ""));
+      const t = d?.token ?? d?.access_token?.token;   // 만든 직후 응답에만 전체 값이 들어 있음
+      if (typeof t === "string" && t.length > 20) { token = t; break; }
+      console.log("token create", path, made.res.status, Object.keys(d ?? {}).join(","));
+    } catch { console.log("token create", path, made.res.status, "not-json"); }
+  }
+  if (!token) throw new StepError("token_create_failed");
 
   // 세션은 여기서 끝: 로그아웃해서 서버 쪽 세션도 정리
   try { await b.fetch(`${CANVAS}/logout`, { method: "DELETE", headers: { "X-CSRF-Token": csrf } }); } catch { /* 무시 */ }
