@@ -366,6 +366,7 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .lms-state.ok { color: var(--green); }
 .lms-state.err { color: var(--red); }
 .inline-form { display: flex; gap: 6px; }
+.login-school { font-size: 13px; font-weight: 650; color: var(--pencil); margin: 0 0 6px; }
 .login-form { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 6px; }
 .login-form input { min-width: 0; }
 @media (max-width: 480px) { .login-form { grid-template-columns: 1fr 1fr; } .login-form .btn { grid-column: 1 / -1; } }
@@ -683,10 +684,6 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
   .set-row:not(.stack) { flex-wrap: wrap; }
   #pushLeads { justify-content: flex-start; }
 }
-#tokenHelp > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; }
-#tokenHelp > summary::-webkit-details-marker { display: none; }
-#tokenHelp > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform 120ms; }
-#tokenHelp[open] > summary::before { transform: rotate(45deg); }
 
 /* ───── 차분하게: 격자 배경 · 무지개 색 막대 · 반복 아이콘 걷어내기 ───── */
 body { background-image: none; }

@@ -906,7 +906,7 @@ function renderLms() {
   $('#btnTokenSave').textContent = token ? '바꾸기' : '연결';
   // 학번 로그인은 숭실대만 (다른 학교는 직접 토큰 넣기)
   const ssu = lmsOrigin() === 'https://canvas.ssu.ac.kr';
-  $('#lmsLoginForm').hidden = !ssu; $('#lmsLoginNote').hidden = !ssu;
+  $('#lmsLoginForm').hidden = !ssu; $('#lmsLoginNote').hidden = !ssu; $('#lmsSchool').hidden = !ssu;
   if (!ssu) $('#tokenHelp').open = true;
   $('#tokenSub').textContent = token ? `…${l.tokenHint} 연결됨` : '과제와 제출 파일을 하루 3번 가져와요';
   $('#bookmarkletSection').hidden = token;          // 토큰이 있으면 북마클릿은 필요 없음
