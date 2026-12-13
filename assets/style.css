@@ -401,7 +401,7 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .toast[popover]:not(:popover-open):not([hidden]) { display: flex; }
 .toast[hidden] { display: none !important; }
 /* 설정 안내 문구는 하단 알림으로 옮겨서 칸에는 안 보임 (app.js TOAST_MSGS) — 코드가 className을 덮어써서 id로 숨김 */
-#tokenMsg, #feedMsg, #canvasFileMsg, #originMsg, #lmsMsg, #pushMsg, #widgetMsg, #calMsg, #copyMsg, #importMsg { display: none !important; }
+#tokenMsg, #kcuMsg, #feedMsg, #canvasFileMsg, #originMsg, #lmsMsg, #pushMsg, #widgetMsg, #calMsg, #copyMsg, #importMsg { display: none !important; }
 .toast > span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .toast button { flex: none; white-space: nowrap; border: 0; background: transparent; color: var(--hl-yellow); font-weight: 750; cursor: pointer; padding: 4px 6px; }
 

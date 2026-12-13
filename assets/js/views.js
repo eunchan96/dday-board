@@ -52,7 +52,7 @@ export function taskRow(t, ctx, { compact = false } = {}) {
     h('span', { class: 'title-text' }, displayTitle(t)),
     t.link ? h('a', {
       class: 'lms-link', href: t.link, target: '_blank', rel: 'noopener noreferrer',
-      title: '스마트캠퍼스에서 열기', 'aria-label': '스마트캠퍼스에서 열기', onclick: e => e.stopPropagation(),
+      title: t.id.startsWith('canvas-kcu-') ? '사이버대에서 열기' : '스마트캠퍼스에서 열기', 'aria-label': t.id.startsWith('canvas-kcu-') ? '사이버대에서 열기' : '스마트캠퍼스에서 열기', onclick: e => e.stopPropagation(),
     }, svg(ICON_EXTERNAL)) : null,
   );
 

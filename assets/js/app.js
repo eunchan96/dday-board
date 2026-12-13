@@ -2,7 +2,7 @@
 
 import {
   state, subscribe, setPref, pull, saveTask, toggleDone, toggleStar, removeTask, undoRemove,
-  createBoard, connect, disconnect, loadLms, lmsSync, lmsLogin, setFeed, setToken, setOrigin, importBackup, exportBackup, canvasImport, storage,
+  createBoard, connect, disconnect, loadLms, lmsSync, lmsLogin, kcuConnect, kcuClear, setFeed, setToken, setOrigin, importBackup, exportBackup, canvasImport, storage,
 } from './store.js';
 import { parseCanvasData, summarize, bookmarkletSource, listenForCanvasData } from './canvas.js';
 import { initPickers, setField, refreshPickLabels, setTimePresets, closePicker, pickerOpen, timeLabel, ALL_DAY } from './picker.js';
@@ -892,11 +892,11 @@ function renderStatus() {
   else el.textContent = '불러오는 중…';
 }
 
-let tokenEditing = false;
+let tokenEditing = false, kcuEditing = false;
 function renderLms() {
   const l = state.lms;
   const feed = l.feed ?? (l.connected && !l.token), token = !!l.token;
-  $('#btnLmsNow').hidden = !l.connected;
+  $('#btnLmsNow').hidden = !l.connected && !l.kcu;
   $('#btnFeedClear').hidden = !feed;
   $('#btnFeedSave').textContent = feed ? '바꾸기' : '연동';
   $('#btnTokenClear').hidden = !token;
@@ -918,10 +918,19 @@ function renderLms() {
   $('#originSub').textContent = host === 'canvas.ssu.ac.kr' ? 'Canvas를 쓰는 학교라면 그 학교 주소로 바꿔요' : `${host} 에서 가져와요`;
   $('#tokenSettingsLink').href = `${origin}/profile/settings`;
   $('#plannerUrl').textContent = $('#plannerUrl').textContent.replace(/^https:\/\/[^/]+/, origin);
-  $('#lmsNavDot').hidden = !l.error;
+  $('#lmsNavDot').hidden = !l.error && !l.kcuError;
+  // 숭실사이버대
+  $('#btnKcuOpen').textContent = kcuEditing ? '닫기' : l.kcu ? '다시 연결' : '연결';
+  $('#btnKcuClear').hidden = !l.kcu;
+  $('#kcuForm').hidden = !kcuEditing;
+  const ks = $('#kcuSub');
+  ks.className = 'set-sub';
+  if (!l.kcu) ks.textContent = '강의 영상과 과제 · 퀴즈 · 시험을 하루 3번 가져와요';
+  else if (l.kcuError) { ks.classList.add('err'); ks.textContent = errText(new Error(l.kcuError)); }
+  else { ks.classList.add('ok'); ks.textContent = `…${l.kcuHint} 연결됨 · ${l.kcuSyncedAt ? `${fmtAgo(new Date(l.kcuSyncedAt))} 가져옴` : '아직 가져오기 전'}`; }
   const st = $('#lmsState');
   st.className = 'set-sub';
-  if (!l.connected) st.textContent = '연결 안 됨';
+  if (!l.connected) st.textContent = l.kcu ? '스마트캠퍼스 연결 안 됨 · 사이버대만 연결' : '연결 안 됨';
   else if (l.error) { st.classList.add('err'); st.textContent = errText(new Error(l.error)); }
   else {
     st.classList.add('ok');
@@ -1151,7 +1160,7 @@ function hideToast() {
 
 // 설정 화면의 안내 문구(연결했어요 · 불러오는 중… · 오류)는 칸 아래 글자 대신 하단 알림으로 보여 줌
 // 각 기능은 그대로 #…Msg 에 글을 쓰고, 여기서 바뀐 글을 알림으로 옮긴다
-const TOAST_MSGS = ['tokenMsg', 'feedMsg', 'canvasFileMsg', 'originMsg', 'lmsMsg', 'pushMsg', 'widgetMsg', 'calMsg', 'copyMsg', 'importMsg'];
+const TOAST_MSGS = ['tokenMsg', 'kcuMsg', 'feedMsg', 'canvasFileMsg', 'originMsg', 'lmsMsg', 'pushMsg', 'widgetMsg', 'calMsg', 'copyMsg', 'importMsg'];
 function routeMsgsToToast() {
   for (const id of TOAST_MSGS) {
     const el = document.getElementById(id);
@@ -1342,9 +1351,11 @@ function openPanel(task, presetDay, kind) {
     note.hidden = false;
     // 이름 아래 한 줄: 어디서 왔는지 + 스마트캠퍼스에서 열기
     const ext = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5L7 9"/></svg>';
-    const a = task.link ? h('a', { href: task.link, target: '_blank', rel: 'noopener noreferrer' }, '스마트캠퍼스에서 열기') : null;
+    const kcu = task.id.startsWith('canvas-kcu-');
+    const where = kcu ? '사이버대' : '스마트캠퍼스';
+    const a = task.link ? h('a', { href: task.link, target: '_blank', rel: 'noopener noreferrer' }, `${where}에서 열기`) : null;
     if (a) a.insertAdjacentHTML('beforeend', ext);
-    fill(note, h('span', { class: 'pn-src' }, task.kind === 'todo' ? '스마트캠퍼스 강의 영상' : '스마트캠퍼스 과제'), a);
+    fill(note, h('span', { class: 'pn-src' }, task.kind === 'todo' ? `${where} 강의 영상` : isExam(task) ? `${where} 시험` : `${where} 과제`), a);
   } else note.hidden = true;
 
   // 스마트캠퍼스에 제출한 기록
@@ -1486,8 +1497,8 @@ function openSettings(tab = 'colors') {
   codeShown = false;
   $('#codeText').value = mask(state.code);
   $('#btnShowCode').textContent = '보기';
-  ['#feedMsg', '#tokenMsg', '#lmsMsg', '#importMsg', '#copyMsg'].forEach(s => { $(s).textContent = ''; });
-  $('#pushMsg').textContent = ''; tokenEditing = false;
+  ['#feedMsg', '#tokenMsg', '#kcuMsg', '#lmsMsg', '#importMsg', '#copyMsg'].forEach(s => { $(s).textContent = ''; });
+  $('#pushMsg').textContent = ''; tokenEditing = false; kcuEditing = false;
   renderLms(); renderPush(); applyTheme(); prepareCanvasSettings();
   $('#settings').showModal();
   loadLms(); loadPush(); loadCalendar(); loadWidget();
@@ -1715,7 +1726,7 @@ function bind() {
   // 새로 불러오기: 다른 기기 변경 + (연동돼 있으면) 스마트캠퍼스까지
   $('#btnSync').addEventListener('click', e => {
     loadColors();                   // 과목 · 기타 종류 설정도 함께 새로
-    if (state.lms.connected) runLmsSync(e.currentTarget, { quiet: true });
+    if (state.lms.connected || state.lms.kcu) runLmsSync(e.currentTarget, { quiet: true });
     else { pull(); loadLms(); }
   });
   $('#btnSettings').addEventListener('click', () => openSettings());
@@ -1808,6 +1819,33 @@ function bind() {
       pwEl.value = '';
       msg.className = 'msg err'; msg.textContent = errText(err);
     } finally { btn.disabled = false; }
+  });
+  // 숭실사이버대 연결
+  $('#btnKcuOpen').addEventListener('click', () => { kcuEditing = !kcuEditing; renderLms(); if (kcuEditing) $('#kcuId').focus(); });
+  $('#kcuLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const idEl = $('#kcuId'), pwEl = $('#kcuPw'), msg = $('#kcuMsg'), btn = $('#btnKcuLogin');
+    const id = idEl.value.trim(), pw = pwEl.value;
+    if (!id) { msg.className = 'msg err'; msg.textContent = '사이버대 아이디를 넣어 주세요'; idEl.focus(); return; }
+    if (!pw) { msg.className = 'msg err'; msg.textContent = '비밀번호를 넣어 주세요'; pwEl.focus(); return; }
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '숭실사이버대에 로그인하고 가져오는 중…';
+    try {
+      const r = await kcuConnect(id, pw);
+      pwEl.value = ''; kcuEditing = false; renderLms();
+      const parts = [];
+      if (r.added) parts.push(`새 항목 ${r.added}개`);
+      if (r.updated) parts.push(`바뀐 항목 ${r.updated}개`);
+      msg.className = 'msg ok';
+      msg.textContent = `사이버대를 연결했어요. ${r.total ?? 0}개를 확인했고${parts.length ? ` ${parts.join(', ')}를 반영했어요` : ' 바뀐 건 없어요'}.`;
+    } catch (err) {
+      pwEl.value = '';
+      msg.className = 'msg err'; msg.textContent = errText(err);
+    } finally { btn.disabled = false; }
+  });
+  armTwice($('#btnKcuClear'), '사이버대 해제', '한 번 더 누르면 해제돼요', async () => {
+    const msg = $('#kcuMsg');
+    try { await kcuClear(); msg.className = 'msg'; msg.textContent = '사이버대 연결을 해제하고 저장한 아이디 · 비밀번호를 지웠어요. 가져온 일정은 남아 있어요.'; }
+    catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
   });
   $('#btnTokenSave').addEventListener('click', async () => {
     const input = $('#tokenInput'), msg = $('#tokenMsg'), btn = $('#btnTokenSave');

@@ -294,6 +294,22 @@
           </details>
         </div>
         <p class="msg pad" id="tokenMsg" role="status"></p>
+        <div class="set-row" id="kcuBlock">
+          <div class="set-text"><b>숭실사이버대</b><span class="set-sub" id="kcuSub">강의 영상과 과제 · 퀴즈 · 시험을 하루 3번 가져와요</span></div>
+          <div class="set-actions">
+            <button class="btn sm" id="btnKcuOpen">연결</button>
+            <button class="btn sm danger ghost" id="btnKcuClear" hidden>해제</button>
+          </div>
+        </div>
+        <div class="set-row stack" id="kcuForm" hidden>
+          <form class="login-form" id="kcuLoginForm" autocomplete="off">
+            <input type="text" id="kcuId" placeholder="사이버대 아이디" autocomplete="username" spellcheck="false" maxlength="40">
+            <input type="password" id="kcuPw" placeholder="비밀번호" autocomplete="current-password">
+            <button class="btn primary" id="btnKcuLogin" type="submit">연결</button>
+          </form>
+          <p class="help fine">사이버대 LMS는 토큰이 없어서 가져올 때마다 로그인해요. 그래서 아이디 · 비밀번호를 서버에 암호화해서 보관하고 가져오기에만 써요. 해제하면 바로 지워요.</p>
+        </div>
+        <p class="msg pad" id="kcuMsg" role="status"></p>
         <details class="set-more" id="feedMore">
           <summary><span class="sum-text"><b>토큰 없이 연결하기</b><span class="set-sub">캘린더 피드 · 북마클릿</span></span></summary>
           <div class="set-row stack">

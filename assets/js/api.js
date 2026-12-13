@@ -6,6 +6,7 @@ const RPC_URL = `${PROJECT}/rest/v1/rpc/`;
 const LMS_SYNC_URL = `${PROJECT}/functions/v1/canvas-sync`;
 const PUSH_URL = `${PROJECT}/functions/v1/push-notify`;
 const LMS_LOGIN_URL = `${PROJECT}/functions/v1/lms-login`;
+const KCU_URL = `${PROJECT}/functions/v1/kcu-sync`;
 
 async function post(url, body) {
   let res;
@@ -21,7 +22,7 @@ async function post(url, body) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-  if (!res.ok || (data && data.error && (url === LMS_SYNC_URL || url === PUSH_URL || url === LMS_LOGIN_URL))) {
+  if (!res.ok || (data && data.error && (url === LMS_SYNC_URL || url === PUSH_URL || url === LMS_LOGIN_URL || url === KCU_URL))) {
     throw new Error((data && (data.message || data.error)) || `http_${res.status}`);
   }
   return data;
@@ -43,6 +44,9 @@ export const api = {
   setOrigin: (code, origin) => rpc('dday_set_canvas_origin', { p_code: code, p_origin: origin }),
   lmsSync: code => post(LMS_SYNC_URL, { code }),
   lmsLogin: (code, id, pw) => post(LMS_LOGIN_URL, { code, id, pw }),
+  kcuConnect: (code, id, pw) => post(KCU_URL, { code, id, pw }),
+  kcuSync: code => post(KCU_URL, { code }),
+  kcuClear: code => rpc('dday_kcu_clear', { p_code: code }),
   canvasImport: (code, items) => rpc('dday_canvas_import', { p_code: code, p_items: items }),
   notices: code => rpc('dday_announcements', { p_code: code }),
   noticesRead: code => rpc('dday_announcements_read', { p_code: code }),
@@ -128,6 +132,9 @@ export function errText(e) {
     case 'sso_handoff_failed': case 'canvas_password_failed': case 'canvas_login_failed': case 'login_failed': case 'too_many_redirects':
       return `스마트캠퍼스 로그인을 마치지 못했어요 (${m}). 잠시 후 다시 해 보거나, 아래 '직접 토큰 넣기'를 써 주세요`;
     case 'token_create_failed': return "스마트캠퍼스에 로그인은 됐는데 토큰을 만들지 못했어요. 아래 '직접 토큰 넣기'를 써 주세요";
+    case 'kcu_wrong_credentials': return '사이버대 아이디나 비밀번호가 맞지 않아요';
+    case 'kcu_unavailable': case 'kcu_fetch_failed': return '숭실사이버대 LMS에 접속하지 못했어요. 잠시 후 다시 시도해 주세요';
+    case 'kcu_not_connected': return '숭실사이버대가 연결되지 않았어요';
     case 'save_failed': return '토큰을 저장하지 못했어요. 잠시 후 다시 시도해 주세요';
   }
   if (/^feed_http_(401|403|404)$/.test(m)) return '피드 주소가 더 이상 유효하지 않아요. 스마트캠퍼스에서 새로 복사해 주세요';

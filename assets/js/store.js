@@ -233,8 +233,17 @@ export async function loadLms() {
 export async function lmsSync() {
   state.inflight++; emit('status');
   try {
-    const r = await api.lmsSync(state.code);
+    // 스마트캠퍼스 · 숭실사이버대 중 연결된 것을 함께 가져와 결과를 합친다
+    const l = state.lms || {};
+    const jobs = [];
+    if (l.connected || !l.kcu) jobs.push(api.lmsSync(state.code));
+    if (l.kcu) jobs.push(api.kcuSync(state.code));
+    const done = await Promise.allSettled(jobs);
+    const ok = done.filter(d => d.status === 'fulfilled').map(d => d.value || {});
+    if (!ok.length) throw done[0].reason;
+    const r = ok.reduce((a, b) => ({ added: (a.added || 0) + (b.added || 0), updated: (a.updated || 0) + (b.updated || 0), total: (a.total || 0) + (b.total || 0) }), {});
     state.syncError = null;
+    if (l.kcu) loadLms();
     return r;
   } finally {
     state.inflight = Math.max(0, state.inflight - 1);
@@ -260,6 +269,19 @@ export async function setToken(token) {
 export async function lmsLogin(id, pw) {
   const r = await api.lmsLogin(state.code, id, pw);
   if (r && r.lms) { state.lms = r.lms; emit('lms'); }
+  return state.lms;
+}
+
+// 숭실사이버대: 아이디 · 비밀번호 확인 후 암호화 저장 + 바로 가져오기 (Canvas가 아니라 토큰이 없음)
+export async function kcuConnect(id, pw) {
+  const r = await api.kcuConnect(state.code, id, pw);
+  if (r && r.lms) { state.lms = r.lms; emit('lms'); }
+  await pull();
+  return r;
+}
+export async function kcuClear() {
+  state.lms = await api.kcuClear(state.code);
+  emit('lms');
   return state.lms;
 }
 
