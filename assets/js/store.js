@@ -256,6 +256,13 @@ export async function setToken(token) {
   return state.lms;
 }
 
+// 학번 · 비밀번호로 한 번 로그인해서 토큰을 만들어 연결 (비밀번호는 서버에 저장하지 않음)
+export async function lmsLogin(id, pw) {
+  const r = await api.lmsLogin(state.code, id, pw);
+  if (r && r.lms) { state.lms = r.lms; emit('lms'); }
+  return state.lms;
+}
+
 export async function setOrigin(origin) {
   state.lms = await api.setOrigin(state.code, origin);
   emit('lms');

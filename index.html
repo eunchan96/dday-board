@@ -265,19 +265,25 @@
           <button class="btn sm" id="btnLmsNow" hidden>지금 가져오기</button>
         </div>
         <div class="set-row" id="tokenBlock">
-          <div class="set-text"><b>액세스 토큰</b><span class="set-sub" id="tokenSub">과제와 제출 파일을 하루 3번 가져와요</span></div>
+          <div class="set-text"><b>스마트캠퍼스 계정</b><span class="set-sub" id="tokenSub">과제와 제출 파일을 하루 3번 가져와요</span></div>
           <div class="set-actions">
             <button class="btn sm" id="btnTokenChange">연결</button>
             <button class="btn sm danger ghost" id="btnTokenClear" hidden>해제</button>
           </div>
         </div>
         <div class="set-row stack" id="tokenForm" hidden>
-          <div class="inline-form">
-            <input type="password" id="tokenInput" placeholder="토큰 붙여 넣기" autocomplete="off" spellcheck="false">
-            <button class="btn primary" id="btnTokenSave">연결</button>
-          </div>
+          <form class="login-form" id="lmsLoginForm" autocomplete="off">
+            <input type="text" id="lmsId" inputmode="numeric" placeholder="학번" autocomplete="username" spellcheck="false" maxlength="10">
+            <input type="password" id="lmsPw" placeholder="통합 로그인 비밀번호" autocomplete="current-password">
+            <button class="btn primary" id="btnLmsLogin" type="submit">연결</button>
+          </form>
+          <p class="help fine" id="lmsLoginNote">처음 한 번만 로그인해서 S-DAY 전용 토큰을 만들어요. 비밀번호는 저장하지 않고, 스마트캠퍼스 설정에서 "S-DAY" 토큰을 지우면 언제든 연결이 끊겨요.</p>
           <details class="more" id="tokenHelp">
-            <summary>토큰 만드는 법</summary>
+            <summary>직접 토큰 넣기</summary>
+            <div class="inline-form">
+              <input type="password" id="tokenInput" placeholder="토큰 붙여 넣기" autocomplete="off" spellcheck="false">
+              <button class="btn" id="btnTokenSave">연결</button>
+            </div>
             <ol class="help steps" id="tokenSteps">
               <li><a href="https://canvas.ssu.ac.kr/profile/settings" id="tokenSettingsLink" target="_blank" rel="noopener">스마트캠퍼스 설정</a>에서 <b>+ 새 액세스 토큰</b></li>
               <li>목적 "S-DAY", 만료일은 학기 끝나는 날</li>

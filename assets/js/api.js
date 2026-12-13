@@ -5,6 +5,7 @@ const API_KEY = 'sb_publishable_d5_83pjNlpVx5h0VWvF7Jg_5vresbV-';
 const RPC_URL = `${PROJECT}/rest/v1/rpc/`;
 const LMS_SYNC_URL = `${PROJECT}/functions/v1/canvas-sync`;
 const PUSH_URL = `${PROJECT}/functions/v1/push-notify`;
+const LMS_LOGIN_URL = `${PROJECT}/functions/v1/lms-login`;
 
 async function post(url, body) {
   let res;
@@ -20,7 +21,7 @@ async function post(url, body) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-  if (!res.ok || (data && data.error && (url === LMS_SYNC_URL || url === PUSH_URL))) {
+  if (!res.ok || (data && data.error && (url === LMS_SYNC_URL || url === PUSH_URL || url === LMS_LOGIN_URL))) {
     throw new Error((data && (data.message || data.error)) || `http_${res.status}`);
   }
   return data;
@@ -41,6 +42,7 @@ export const api = {
   setToken: (code, token) => rpc('dday_set_canvas_token', { p_code: code, p_token: token }),
   setOrigin: (code, origin) => rpc('dday_set_canvas_origin', { p_code: code, p_origin: origin }),
   lmsSync: code => post(LMS_SYNC_URL, { code }),
+  lmsLogin: (code, id, pw) => post(LMS_LOGIN_URL, { code, id, pw }),
   canvasImport: (code, items) => rpc('dday_canvas_import', { p_code: code, p_items: items }),
   notices: code => rpc('dday_announcements', { p_code: code }),
   noticesRead: code => rpc('dday_announcements_read', { p_code: code }),
@@ -96,7 +98,7 @@ export function errText(e) {
     case 'feed_fetch_failed': return '스마트캠퍼스에 접속하지 못했어요. 잠시 후 다시 시도해 주세요';
     case 'invalid_origin': return '주소를 확인해 주세요 (예: canvas.학교.ac.kr)';
     case 'invalid_token': return '토큰을 읽지 못했어요. 스마트캠퍼스에 나온 토큰 전체를 다시 복사해 붙여 넣어 주세요';
-    case 'token_invalid': return '토큰이 만료됐거나 지워졌어요. 스마트캠퍼스에서 새 토큰을 만들어 넣어 주세요';
+    case 'token_invalid': return '스마트캠퍼스 연결이 끊겼어요. 설정에서 다시 연결해 주세요';
     case 'api_fetch_failed': return '스마트캠퍼스에 접속하지 못했어요. 잠시 후 다시 시도해 주세요';
     case 'api_unexpected': return '스마트캠퍼스가 예상과 다른 응답을 보냈어요. 잠시 후 다시 시도해 주세요';
     case 'push_denied': return '알림이 차단돼 있어요. 브라우저 주소창의 사이트 설정에서 알림을 허용해 주세요';
@@ -122,6 +124,11 @@ export function errText(e) {
     case 'invalid_color': return '고를 수 있는 색이 아니에요';
     case 'invalid_range': return '불러올 기간이 너무 길어요';
     case 'no_profile': return '먼저 닉네임을 정해 주세요';
+    case 'wrong_credentials': return '학번이나 비밀번호가 맞지 않아요. 유세인트 · 스마트캠퍼스에 쓰는 통합 로그인 정보를 넣어 주세요';
+    case 'sso_handoff_failed': case 'canvas_password_failed': case 'canvas_login_failed': case 'login_failed': case 'too_many_redirects':
+      return `스마트캠퍼스 로그인을 마치지 못했어요 (${m}). 잠시 후 다시 해 보거나, 아래 '직접 토큰 넣기'를 써 주세요`;
+    case 'token_create_failed': return "스마트캠퍼스에 로그인은 됐는데 토큰을 만들지 못했어요. 아래 '직접 토큰 넣기'를 써 주세요";
+    case 'save_failed': return '토큰을 저장하지 못했어요. 잠시 후 다시 시도해 주세요';
   }
   if (/^feed_http_(401|403|404)$/.test(m)) return '피드 주소가 더 이상 유효하지 않아요. 스마트캠퍼스에서 새로 복사해 주세요';
   if (/^api_http_/.test(m)) return `스마트캠퍼스가 오류로 응답했어요 (${m.slice(9)})`;

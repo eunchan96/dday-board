@@ -2,7 +2,7 @@
 
 import {
   state, subscribe, setPref, pull, saveTask, toggleDone, toggleStar, removeTask, undoRemove,
-  createBoard, connect, disconnect, loadLms, lmsSync, setFeed, setToken, setOrigin, importBackup, exportBackup, canvasImport, storage,
+  createBoard, connect, disconnect, loadLms, lmsSync, lmsLogin, setFeed, setToken, setOrigin, importBackup, exportBackup, canvasImport, storage,
 } from './store.js';
 import { parseCanvasData, summarize, bookmarkletSource, listenForCanvasData } from './canvas.js';
 import { initPickers, setField, refreshPickLabels, setTimePresets, closePicker, pickerOpen, timeLabel, ALL_DAY } from './picker.js';
@@ -594,8 +594,8 @@ function renderNext() {
   }
   // 토큰이 만료되면 자동 가져오기가 멈추므로 눈에 띄게
   if (state.lms.error === 'token_invalid') {
-    parts.push(h('p', { class: 'next-alert' }, '스마트캠퍼스 토큰이 만료돼서 과제를 못 가져오고 있어요. ',
-      h('button', { type: 'button', onclick: () => openSettings('lms') }, '새 토큰 넣기')));
+    parts.push(h('p', { class: 'next-alert' }, '스마트캠퍼스 연결이 끊겨서 과제를 못 가져오고 있어요. ',
+      h('button', { type: 'button', onclick: () => openSettings('lms') }, '다시 연결')));
   }
   fill($('#next'), parts);
 }
@@ -901,9 +901,13 @@ function renderLms() {
   $('#btnFeedSave').textContent = feed ? '바꾸기' : '연동';
   $('#btnTokenClear').hidden = !token;
   // 토큰 칸은 한 줄: [연결] / [바꾸기]를 누르면 입력 칸이 아래에 펼쳐짐
-  $('#btnTokenChange').textContent = tokenEditing ? '닫기' : token ? '바꾸기' : '연결';
+  $('#btnTokenChange').textContent = tokenEditing ? '닫기' : token ? '다시 연결' : '연결';
   $('#tokenForm').hidden = !tokenEditing;
   $('#btnTokenSave').textContent = token ? '바꾸기' : '연결';
+  // 학번 로그인은 숭실대만 (다른 학교는 직접 토큰 넣기)
+  const ssu = lmsOrigin() === 'https://canvas.ssu.ac.kr';
+  $('#lmsLoginForm').hidden = !ssu; $('#lmsLoginNote').hidden = !ssu;
+  if (!ssu) $('#tokenHelp').open = true;
   $('#tokenSub').textContent = token ? `…${l.tokenHint} 연결됨` : '과제와 제출 파일을 하루 3번 가져와요';
   $('#bookmarkletSection').hidden = token;          // 토큰이 있으면 북마클릿은 필요 없음
   // 학교 LMS 주소 (기본 숭실대)
@@ -1757,6 +1761,29 @@ function bind() {
   $('#btnLmsNow').addEventListener('click', e => runLmsSync(e.currentTarget));
   $('#btnOriginSave').addEventListener('click', saveOrigin);
   $('#originInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveOrigin(); } });
+  // 학번 · 비밀번호로 연결: 서버가 한 번 로그인해서 토큰을 만들고, 비밀번호는 버림
+  $('#lmsLoginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const idEl = $('#lmsId'), pwEl = $('#lmsPw'), msg = $('#tokenMsg'), btn = $('#btnLmsLogin');
+    const id = idEl.value.trim(), pw = pwEl.value;
+    if (!/^\d{6,10}$/.test(id)) { msg.className = 'msg err'; msg.textContent = '학번을 숫자로 넣어 주세요'; idEl.focus(); return; }
+    if (!pw) { msg.className = 'msg err'; msg.textContent = '비밀번호를 넣어 주세요'; pwEl.focus(); return; }
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '스마트캠퍼스에 로그인하는 중…';
+    try {
+      await lmsLogin(id, pw);
+      pwEl.value = ''; tokenEditing = false; renderLms();
+      msg.textContent = '연결했어요. 과제를 불러오는 중…';
+      const r = await lmsSync();
+      const parts = [];
+      if (r.added) parts.push(`새 과제 ${r.added}개`);
+      if (r.updated) parts.push(`바뀐 과제 ${r.updated}개`);
+      msg.className = 'msg ok';
+      msg.textContent = `연결했어요. 과제 ${r.total ?? 0}개를 확인했고${parts.length ? ` ${parts.join(', ')}를 반영했어요` : ' 바뀐 건 없어요'}.`;
+    } catch (err) {
+      pwEl.value = '';
+      msg.className = 'msg err'; msg.textContent = errText(err);
+    } finally { btn.disabled = false; }
+  });
   $('#btnTokenSave').addEventListener('click', async () => {
     const input = $('#tokenInput'), msg = $('#tokenMsg'), btn = $('#btnTokenSave');
     const token = input.value.trim();
@@ -1775,7 +1802,7 @@ function bind() {
       msg.className = 'msg err'; msg.textContent = errText(e);
     } finally { btn.disabled = false; }
   });
-  $('#btnTokenChange').addEventListener('click', () => { tokenEditing = !tokenEditing; renderLms(); if (tokenEditing) $('#tokenInput').focus(); });
+  $('#btnTokenChange').addEventListener('click', () => { tokenEditing = !tokenEditing; renderLms(); if (tokenEditing) ($('#lmsLoginForm').hidden ? $('#tokenInput') : $('#lmsId')).focus(); });
   $('#tokenInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('#btnTokenSave').click(); });
   armTwice($('#btnTokenClear'), '토큰 해제', '한 번 더 누르면 해제돼요', async () => {
     const msg = $('#tokenMsg');

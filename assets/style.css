@@ -366,6 +366,9 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .lms-state.ok { color: var(--green); }
 .lms-state.err { color: var(--red); }
 .inline-form { display: flex; gap: 6px; }
+.login-form { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 6px; }
+.login-form input { min-width: 0; }
+@media (max-width: 480px) { .login-form { grid-template-columns: 1fr 1fr; } .login-form .btn { grid-column: 1 / -1; } }
 .inline-form input { flex: 1; min-width: 0; }
 .row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .row-actions .msg, .row-actions .help { margin-right: auto; }
