@@ -1,10 +1,10 @@
-// 노션 임베드: /embed?key=<위젯 열쇠>[&view=list|calendar][&theme=light|dark]
+// 노션 임베드: /embed?key=<위젯 열쇠>[&view=list|calendar|study][&theme=light|dark]
 // 폰 위젯과 같은 읽기 전용 주소(위젯 열쇠)로 다가오는 일정만 보여 준다. 열쇠는 위젯과 같아서 새로 만들면 막힌다.
 import { WIDGET_URL } from './api.js';
 
 const q = new URLSearchParams(location.search);
 const KEY = (q.get('key') || q.get('k') || '').trim();
-const VIEW = q.get('view') === 'calendar' ? 'calendar' : 'list';
+const VIEW = ['calendar', 'study'].includes(q.get('view')) ? q.get('view') : 'list';
 if (q.get('theme') === 'light' || q.get('theme') === 'dark') document.documentElement.dataset.theme = q.get('theme');
 
 const root = document.getElementById('root');
@@ -95,6 +95,91 @@ function renderCalendar(d) {
   root.replaceChildren(el('div', 'cal-h', `${now.getMonth() + 1}월`), grid);
 }
 
+
+/* ───── 공부: 타이머 + 오늘 기록 ───── */
+const MODES = { watch: null, p25: { focus: 25, rest: 5 }, p50: { focus: 50, rest: 10 } };
+let tick = null;
+const spent = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? (m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`) : `${m}분`; };
+const clock = iso => { const x = new Date(iso); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
+const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? `${h}:` : '') + `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+const STUDY_FALLBACK = '#7FA2EE';
+
+// 지금 공부 중인 타이머: { label, color, rest, text(now), focusSec(now) } 또는 null
+function liveTimer(d) {
+  const t = d.study && d.study.timer;
+  if (!t || t.phase === 'idle' || !t.running || !t.segStart) return null;
+  const mode = MODES[t.mode], rest = t.phase === 'rest';
+  const base = (t.acc || 0), start = t.segStart;
+  const len = mode ? (rest ? mode.rest : mode.focus) * 60e3 : 0;
+  return {
+    rest,
+    label: rest ? '쉬는 시간' : (t.label || t.subject || '공부 중'),
+    color: rest ? null : (d.study.timerColor || null),
+    over: now => !!mode && base + now - start >= len,        // 이미 끝남 (앱을 열면 정리됨)
+    text: now => hms(mode ? len - (base + now - start) : base + now - start),
+    focusSec: now => (rest ? 0 : Math.floor((base + now - start) / 1000)),
+  };
+}
+
+function renderStudy(d) {
+  clearInterval(tick);
+  const st = d.study || {};
+  const sessions = st.sessions || [];
+  const lt = liveTimer(d);
+  const goal = st.goal || 0;
+
+  const timer = el('div', 'timer');
+  const tl = el('span', 'tl'), tt = el('span', 'tt');
+  timer.append(el('i', 'dot'), tl, tt);
+  const total = el('p', 'total'), fill = el('i');
+  const bar = el('div', 'goal'); bar.append(fill);
+  const goalTxt = el('span', 'goal-txt');
+  const head = el('div', 'thead'); head.append(total, goalTxt);
+
+  // 과목별 합계 (오늘 끝낸 기록 기준)
+  const by = new Map();
+  for (const s of sessions) {
+    const k = s.subject || '과목 없음';
+    const cur = by.get(k) || { sec: 0, c: s.c };
+    cur.sec += s.seconds; by.set(k, cur);
+  }
+  const subs = el('ul', 'subs');
+  for (const [name, v] of [...by].sort((a, b) => b[1].sec - a[1].sec)) {
+    const li = el('li', 'sub');
+    li.style.setProperty('--c', colorOf({ c: v.c || STUDY_FALLBACK }));
+    li.append(el('span', 'bar'), el('span', 'nm', name), el('span', 'dd', spent(v.sec)));
+    subs.append(li);
+  }
+  const list = el('ul', 'recs');
+  for (const s of sessions) {
+    const li = el('li', 'rec');
+    li.style.setProperty('--c', colorOf({ c: s.c || STUDY_FALLBACK }));
+    li.append(el('span', 'bar'), el('span', 'rt', `${clock(s.start)}–${clock(s.end)}`), el('span', 'nm', s.subject || '과목 없음'), el('span', 'dd', spent(s.seconds)));
+    list.append(li);
+  }
+  const frag = document.createDocumentFragment();
+  frag.append(timer, head, bar);
+  if (subs.children.length) frag.append(el('h3', 'sec', '과목별'), subs);
+  frag.append(el('h3', 'sec', '오늘 기록'), sessions.length ? list : el('p', 'msg', '아직 공부 기록이 없어요'));
+  root.replaceChildren(frag);
+
+  const paint = () => {
+    const now = Date.now();
+    const live = lt && !lt.over(now) ? lt : null;
+    timer.classList.toggle('on', !!live);
+    timer.classList.toggle('rest', !!(live && live.rest));
+    timer.style.setProperty('--c', colorOf({ c: (live && live.color) || STUDY_FALLBACK }));
+    tl.textContent = live ? live.label : '쉬는 중';
+    tt.textContent = live ? live.text(now) : '';
+    const sec = (st.today || 0) + (live ? live.focusSec(now) : 0);
+    total.textContent = spent(sec) || '0분';
+    goalTxt.textContent = goal ? `목표 ${spent(goal)}` : '';
+    fill.style.width = goal ? `${Math.min(100, sec / goal * 100)}%` : '0';
+  };
+  paint();
+  if (lt) tick = setInterval(paint, 1000);
+}
+
 async function load() {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(KEY)) { note('주소에 위젯 열쇠가 없어요 · /embed?key=위젯열쇠'); return; }
   let d;
@@ -106,7 +191,7 @@ async function load() {
     if (!root.firstChild) note('불러오지 못했어요');   // 이미 보이던 게 있으면 그대로 둔다
     return;
   }
-  (VIEW === 'calendar' ? renderCalendar : renderList)(d);
+  ({ calendar: renderCalendar, study: renderStudy, list: renderList })[VIEW](d);
 }
 
 load();

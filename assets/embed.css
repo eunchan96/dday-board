@@ -61,3 +61,22 @@ body {
   .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
   .cell { min-height: 34px; }
 }
+
+/* 공부 */
+.timer { display: flex; align-items: center; gap: 7px; padding: 6px 6px 2px; color: var(--faint); }
+.timer .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule); flex: none; }
+.timer .tl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.timer .tt { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 24px; letter-spacing: -.5px; }
+.timer.on { color: var(--sub); }
+.timer.on .dot { background: var(--c); }
+.timer.on .tt { color: var(--ink); }
+.timer.on.rest .tt { color: #23926A; }
+.thead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 6px 0; }
+.total { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.5px; }
+.goal-txt { color: var(--faint); font-size: 12px; }
+.goal { height: 6px; margin: 6px 6px 4px; border-radius: 3px; background: var(--cell); overflow: hidden; }
+.goal i { display: block; height: 100%; background: var(--today); border-radius: 3px; }
+.sec { margin: 12px 6px 4px; font-size: 12px; font-weight: 700; color: var(--faint); }
+.subs, .recs { margin: 0; padding: 0 4px; list-style: none; display: grid; gap: 3px; }
+.sub, .rec { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.rec .rt { flex: none; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
