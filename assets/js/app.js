@@ -879,7 +879,13 @@ function toggleMode() {
 }
 
 /* ───── 폰: 옆으로 밀어서 탭 넘기기 (목록 ⇔ 캘린더 ⇔ 공부 오늘 ⇔ 기록) ───── */
-const SWIPE_ORDER = ['list', 'calendar'];     // 옆으로 밀기는 일정 ⇔ 캘린더만 (나머지는 아래 탭바로)
+// 옆으로 밀기는 아래 탭바 순서대로: 일정 ⇔ 캘린더 ⇔ 공부 ⇔ 친구 ⇔ 설정 (항목 안 상세 화면에서는 안 됨)
+const SWIPE_ORDER = ['list', 'calendar', 'study', 'friends', 'settings'];
+function swipeHere() {
+  if (ui.screen === 'settings') return ui.settingsPage ? null : 'settings';
+  if (ui.screen === 'friends') return friendsTab() === 'rank' ? 'friends' : null;
+  return isStudying() ? 'study' : state.prefs.view;
+}
 function initSwipe() {
   let s = null;
   // 가로로 움직이는 것(입력 칸, 타임라인, 가로 스크롤, 창, 펼친 목록) 위에서 시작한 건 넘기기로 치지 않음
@@ -887,7 +893,7 @@ function initSwipe() {
   document.addEventListener('touchstart', e => {
     s = null;
     if (e.touches.length !== 1 || !matchMedia('(max-width: 900px)').matches) return;
-    if (document.querySelector('dialog[open]') || !$('#panel').hidden || document.body.classList.contains('search-open')) return;
+    if (document.querySelector('dialog[open], .sheet-root, .menu-root') || !$('#panel').hidden || document.body.classList.contains('search-open')) return;
     if (e.target.closest(SKIP)) return;
     const t = e.touches[0];
     s = { x: t.clientX, y: t.clientY, at: Date.now() };
@@ -898,13 +904,14 @@ function initSwipe() {
     const dx = t.clientX - s.x, dy = t.clientY - s.y, dt = Date.now() - s.at;
     s = null;
     if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    const i = SWIPE_ORDER.indexOf(curHash());
+    const i = SWIPE_ORDER.indexOf(swipeHere());
     const j = i + (dx < 0 ? 1 : -1);
     if (i < 0 || j < 0 || j >= SWIPE_ORDER.length) return;
     const main = $('.app');
     main.classList.remove('swipe-left', 'swipe-right'); void main.offsetWidth;
     main.classList.add(dx < 0 ? 'swipe-left' : 'swipe-right');
-    setView(SWIPE_ORDER[j]);
+    const go = SWIPE_ORDER[j];
+    setView(go === 'study' ? studyTab() : go);
   }, { passive: true });
 }
 

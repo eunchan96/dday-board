@@ -2778,8 +2778,9 @@ button.cs-btn.goal-select { border-color: transparent; border-radius: 999px; bac
 
 /* 간격: 카드 아래 다음 묶음 이름이 바짝 붙지 않게 (묶음 사이는 늘 같은 간격) */
 #settings .sec-head, #settings .set-group > .sec-head:first-child { margin: 0 4px 8px; }
-#settings .set-group + .set-group, #settings .set-card + .sec-head, #settings .set-card + .set-card { margin-top: 28px; }
-#settings .set-group:first-child { margin-top: 0; }
+#settings .set-card + .sec-head, #settings .set-card + .set-card { margin-top: 28px; }
+/* 보이는 묶음 사이만 (숨겨진 묶음도 형제로 세어져 첫 묶음 위가 벌어지던 문제) */
+#settings .set-group:not([hidden]) ~ .set-group:not([hidden]) { margin-top: 28px; }
 #fsMain { display: flex; flex-direction: column; gap: 28px; }
 .friends-screen .sec-head, .friends-screen .f-group-head { margin: 0 4px 8px; }
 
@@ -2850,3 +2851,28 @@ body[data-screen="friends"] .topbar { background: var(--sheet); margin: 0 -20px;
 .cal-head .cal-today { min-height: 0; height: 30px; padding: 0 12px; font-size: 13px; }
 .rec-bar { justify-content: space-between; flex-wrap: nowrap; }
 .rec-bar button.cs-btn { flex: none; }
+
+
+/* ═════ 다듬기 3 ═════ */
+
+/* 옆으로 밀어 넘길 때 친구 · 설정 화면도 같은 움직임 */
+.app.swipe-left #viewFriends, .app.swipe-left #settings { animation: swipe-in-l 180ms ease-out; }
+.app.swipe-right #viewFriends, .app.swipe-right #settings { animation: swipe-in-r 180ms ease-out; }
+
+/* 친구 · 설정 상단바 높이를 같게 */
+.screen-bar { min-height: 40px; }
+.screen-title { line-height: 40px; }
+
+/* 아래 탭바: 화면을 바꿔도 제자리에 (그림 층을 따로 두고, 스크롤바 유무로 폭이 흔들리지 않게) */
+.tabbar { transform: translate3d(0, 0, 0); will-change: transform; contain: layout paint; -webkit-tap-highlight-color: transparent; }
+html { scrollbar-gutter: stable; }
+
+/* 드롭다운 · 팝업은 부드럽게 */
+.menu { animation: menu-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.flt-pop, .scope-pop, .sp-pop, .amb-pop { animation: menu-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: top left; }
+.sheet { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .menu, .flt-pop, .scope-pop, .sp-pop, .amb-pop, .sheet { animation: none; } }
+
+/* 랭킹: 내 줄(파란 칸)은 카드 모서리에 맞게 둥글게 */
+.friends-screen .friend-list li { border-radius: 16px; }

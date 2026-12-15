@@ -21,6 +21,7 @@ const INFO_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy
 
 /* ───── 한 번에 하나만 열려 있는 층 (시트 · 목록 · 말풍선) ───── */
 let current = null;
+let layerAnchor = null;           // 지금 열려 있는 층을 연 버튼 (같은 버튼을 다시 누르면 닫기만)
 export function closeLayer() { if (current) current(); }
 
 function onEsc(e, close) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
@@ -29,7 +30,9 @@ function onEsc(e, close) { if (e.key === 'Escape') { e.stopPropagation(); close(
    options: [{ value, label, disabled }]
    한 개 고르기: onPick(value) 뒤에 닫힘 · 여러 개 고르기(multi): 누를 때마다 onPick(values), 완료로 닫음 */
 export function openChoice({ anchor, title = '', options, value, values = [], multi = false, sheet, onPick }) {
+  const reopen = current && layerAnchor === anchor;
   closeLayer();
+  if (reopen) return () => {};
   let selected = new Set(multi ? values : [value]);
   const list = h('div', { class: 'ch-list', role: 'listbox', 'aria-multiselectable': multi ? 'true' : 'false' });
   let close = () => {};
@@ -94,7 +97,7 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
 
   close = () => {
     if (current !== close) return;
-    current = null;
+    current = null; layerAnchor = null;
     document.removeEventListener('pointerdown', away, true);
     document.removeEventListener('keydown', esc, true);
     removeEventListener('resize', dismiss); removeEventListener('scroll', dismiss, true);
@@ -102,7 +105,7 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
     if (mark) mark.setAttribute('aria-expanded', 'false');
     root.remove();
   };
-  current = close;
+  current = close; layerAnchor = anchor;
   const first = list.querySelector('.ch-opt.on') || list.querySelector('.ch-opt');
   if (first && isSheet) first.scrollIntoView({ block: 'nearest' });
   return close;
