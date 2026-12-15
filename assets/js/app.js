@@ -779,6 +779,9 @@ function renderView() {
     o.classList.toggle('on', on);
     o.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  $$('#tabbar button[data-go="plan"], #tabbar button[data-go="study"]').forEach(b => {
+    b.setAttribute('aria-current', b.dataset.go === (studying ? 'study' : 'plan') ? 'page' : 'false');
+  });
   $('#planViews').hidden = studying;
   $('#studyViews').hidden = !studying;
   $('#btnFriends').hidden = !studying;
@@ -908,7 +911,7 @@ function renderLms() {
   const ssu = lmsOrigin() === 'https://canvas.ssu.ac.kr';
   $('#lmsLoginForm').hidden = !ssu; $('#lmsLoginNote').hidden = !ssu; $('#lmsSchool').hidden = !ssu;
   if (!ssu) $('#tokenHelp').open = true;
-  $('#tokenSub').textContent = token ? `…${l.tokenHint} 연결됨` : '과제와 제출 파일을 하루 3번 가져와요';
+  $('#tokenSub').textContent = token ? `…${l.tokenHint} 연결됨` : '하루 3번 자동으로 가져와요';
   $('#bookmarkletSection').hidden = token;          // 토큰이 있으면 북마클릿은 필요 없음
   // 학교 LMS 주소 (기본 숭실대)
   const origin = lmsOrigin();
@@ -925,7 +928,7 @@ function renderLms() {
   $('#kcuForm').hidden = !kcuEditing;
   const ks = $('#kcuSub');
   ks.className = 'set-sub';
-  if (!l.kcu) ks.textContent = '강의 영상과 과제 · 퀴즈 · 시험을 하루 3번 가져와요';
+  if (!l.kcu) ks.textContent = '하루 3번 자동으로 가져와요';
   else if (l.kcuError) { ks.classList.add('err'); ks.textContent = errText(new Error(l.kcuError)); }
   else { ks.classList.add('ok'); ks.textContent = `…${l.kcuHint} 연결됨 · ${l.kcuSyncedAt ? `${fmtAgo(new Date(l.kcuSyncedAt))} 가져옴` : '아직 가져오기 전'}`; }
   const st = $('#lmsState');
@@ -999,18 +1002,30 @@ async function openNotices() {
 }
 
 /* ───── 내 캘린더로 보내기 ───── */
-let calExists = false, calArmed = false;
+// 주소 "새로 만들기": 이미 있으면 한 번 더 눌러야 만듦(이전 주소가 막히므로). true면 이번 누름은 확인 단계
+const armedBtns = new Map();   // 버튼 → 원래 글자
+function needConfirm(btn, exists) {
+  if (exists && !armedBtns.has(btn)) {
+    armedBtns.set(btn, btn.textContent); btn.textContent = '다시 눌러 확인'; btn.classList.add('danger');
+    return true;
+  }
+  resetConfirm(btn);
+  return false;
+}
+function resetConfirm(btn) {
+  if (armedBtns.has(btn)) { btn.textContent = armedBtns.get(btn); armedBtns.delete(btn); }
+  btn.classList.remove('danger');
+}
+let calExists = false;
 async function loadCalendar() {
-  $('#calBox').hidden = true; $('#calMsg').textContent = ''; calArmed = false;
+  $('#calBox').hidden = true; $('#calMsg').textContent = ''; resetConfirm($('#btnCalKey'));
   try { calExists = !!(await api.calendarStatus(state.code)); } catch { calExists = false; }
   $('#calSub').textContent = calExists ? '만든 주소가 있어요' : '구글 · 아이폰 캘린더에 보내요';
   $('#btnCalKey').textContent = calExists ? '새로 만들기' : '주소 만들기';
 }
 async function makeCalendarKey() {
   const btn = $('#btnCalKey'), msg = $('#calMsg');
-  if (calExists && !calArmed) {
-    calArmed = true; btn.textContent = '한 번 더 누르면 이전 주소는 막혀요'; return;
-  }
+  if (needConfirm(btn, calExists)) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const key = await api.calendarKey(state.code);
@@ -1020,16 +1035,45 @@ async function makeCalendarKey() {
     $('#calGoogle').href = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`;
     $('#calApple').href = webcal;
     $('#calBox').hidden = false;
-    calExists = true; calArmed = false;
+    calExists = true;
     btn.textContent = '새로 만들기';
     $('#calSub').textContent = '구독하면 몇 시간마다 저절로 새로 고쳐져요';
   } catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
   finally { btn.disabled = false; }
 }
 
+/* ───── 받은 피드백 (관리자 보드에서만 보임) ───── */
+let fbAdmin = false;
+const FB_ADMIN_LOCAL = 'ddayboard.feedbackAdmin';
+const FB_KIND = { bug: '불편해요', idea: '이런 게 있으면', etc: '기타' };
+async function loadFeedbackAdmin() {
+  if (!state.code) return;
+  let r;
+  try { r = await api.feedbackList(state.code); }
+  catch { fbAdmin = false; storage.del(FB_ADMIN_LOCAL); paintFeedbackDots(0); $('#feedbackAdmin').hidden = true; return; }
+  fbAdmin = true; storage.set(FB_ADMIN_LOCAL, '1');
+  paintFeedbackDots(r.unread);
+  const curTab = $('#setNav [aria-selected="true"]');
+  $('#feedbackAdmin').hidden = !($('#settings').open && curTab && curTab.dataset.tab === 'device');
+  $('#fbCount').textContent = r.unread ? `${r.unread}개 새 글` : '';
+  const list = $('#fbList');
+  list.replaceChildren(...(r.items.length ? r.items.map(f => h('div', { class: `set-row stack fb-item${f.unread ? ' new' : ''}` },
+    h('div', { class: 'fb-head' }, h('b', null, FB_KIND[f.kind] || f.kind), h('span', { class: 'set-sub' }, fmtAgo(new Date(f.at)))),
+    h('p', { class: 'fb-msg' }, f.message),
+    f.contact ? h('span', { class: 'set-sub' }, `연락처 ${f.contact}`) : null))
+    : [h('div', { class: 'set-row' }, h('span', { class: 'set-sub' }, '아직 받은 피드백이 없어요'))]));
+  // 목록을 열어 본 것으로 치고 읽음 처리 (설정의 이 기기 탭이 열려 있을 때만)
+  if (r.unread && $('#settings').open) api.feedbackRead(state.code).then(() => paintFeedbackDots(0)).catch(() => {});
+}
+function paintFeedbackDots(n) {
+  $('#devNavDot').hidden = !n;
+  $('#btnSettings').classList.toggle('has-dot', !!n);
+  $('#tabSettings').classList.toggle('has-dot', !!n);
+}
+
 /* ───── 폰 위젯 ───── */
 // 위젯 주소는 열쇠 원본을 저장하지 않아서(해시만) 만든 직후에만 보여 준다. 이 기기에는 복사용으로 기억
-let widgetExists = false, widgetArmed = false, embedKey = null, embedView = '';
+let widgetExists = false, embedKey = null, embedView = '';
 function paintEmbed() {
   const ok = !!embedKey;
   $('#embedUrl').hidden = !ok; $('#embedViewRow').hidden = !ok; $('#btnEmbedCopy').disabled = !ok;
@@ -1039,7 +1083,7 @@ function paintEmbed() {
 }
 const WIDGET_LOCAL = 'ddayboard.widgetUrl';
 async function loadWidget() {
-  $('#widgetMsg').textContent = ''; widgetArmed = false;
+  $('#widgetMsg').textContent = '';
   try { widgetExists = !!(await api.widgetStatus(state.code)); } catch { widgetExists = false; }
   const saved = widgetExists ? storage.get(WIDGET_LOCAL) : null;
   $('#widgetBox').hidden = !saved;
@@ -1050,24 +1094,23 @@ async function loadWidget() {
   paintEmbed();
   $('#widgetSub').hidden = !!saved;
   $('#widgetSub').textContent = widgetExists ? '이 기기에는 주소가 없어요' : '폰 홈 화면에 넣어요';
+  resetConfirm($('#btnWidgetKey'));
   $('#btnWidgetKey').textContent = widgetExists ? '새로 만들기' : '주소 만들기';
-  $('#btnWidgetKey').classList.remove('danger');
   // 노션 타이머 주소: 켜고 끌 수 있는 별도 열쇠 (위젯 열쇠와 따로)
   try { timerExists = !!(await api.timerKeyStatus(state.code)); } catch { timerExists = false; }
-  timerArmed = false;
   const tsaved = timerExists ? storage.get(TIMER_LOCAL) : null;
   $('#timerBox').hidden = !tsaved;
   if (tsaved) $('#timerUrl').value = tsaved;
   $('#timerSub').hidden = !!tsaved;
   $('#timerSub').textContent = timerExists ? '이 기기에는 주소가 없어요' : '노션에서 타이머를 켜고 꺼요';
+  resetConfirm($('#btnTimerKey'));
   $('#btnTimerKey').textContent = timerExists ? '새로 만들기' : '주소 만들기';
-  $('#btnTimerKey').classList.remove('danger');
 }
-let timerExists = false, timerArmed = false;
+let timerExists = false;
 const TIMER_LOCAL = 'ddayboard.timerEmbedUrl';
 async function makeTimerKey() {
   const btn = $('#btnTimerKey'), msg = $('#widgetMsg');
-  if (timerExists && !timerArmed) { timerArmed = true; btn.textContent = '다시 눌러 확인'; btn.classList.add('danger'); return; }
+  if (needConfirm(btn, timerExists)) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const key = await api.timerKey(state.code);
@@ -1079,7 +1122,7 @@ async function makeTimerKey() {
 }
 async function makeWidgetKey() {
   const btn = $('#btnWidgetKey'), msg = $('#widgetMsg');
-  if (widgetExists && !widgetArmed) { widgetArmed = true; btn.textContent = '다시 눌러 확인'; btn.classList.add('danger'); return; }
+  if (needConfirm(btn, widgetExists)) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const url = `${WIDGET_URL}?k=${await api.widgetKey(state.code)}`;
@@ -1523,7 +1566,7 @@ function setSettingsTab(tab) {
   if (!['lms', 'push', 'colors', 'device'].includes(tab)) tab = 'colors';
   if (tab === 'colors') renderColors();
   $$('#setNav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
-  $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== tab; });
+  $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== tab || (g.id === 'feedbackAdmin' && !fbAdmin); });
   $('#settings .settings-body').scrollTop = 0;
 }
 function openSettings(tab = 'colors') {
@@ -1536,7 +1579,7 @@ function openSettings(tab = 'colors') {
   $('#pushMsg').textContent = ''; tokenEditing = false; kcuEditing = false;
   renderLms(); renderPush(); applyTheme(); prepareCanvasSettings();
   $('#settings').showModal();
-  loadLms(); loadPush(); loadCalendar(); loadWidget();
+  loadLms(); loadPush(); loadCalendar(); loadWidget(); loadFeedbackAdmin();
 }
 
 // 복사: 잘 되면 누른 버튼이 잠깐 "복사됨 ✓"으로 바뀜 (아래 안내 줄 없이). 막히면 글자를 골라 두고 안내
@@ -1731,6 +1774,13 @@ function bind() {
   $$('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $$('#modeBtn .ms-opt').forEach(o => o.addEventListener('click', () => { if ((o.dataset.m === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }));
   $('#btnFriends').addEventListener('click', openFriends);
+  // 폰 아래 탭바: 일정 · 공부는 위쪽 탭과 같은 동작
+  $$('#tabbar button').forEach(b => b.addEventListener('click', () => {
+    const go = b.dataset.go;
+    if (go === 'plan' || go === 'study') { if ((go === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }
+    else if (go === 'friends') openFriends();
+    else openSettings();
+  }));
   initSwipe();
   routeMsgsToToast();
   $('#friendsClose').addEventListener('click', () => $('#friendsDialog').close());
@@ -2117,7 +2167,7 @@ if (['list', 'calendar'].includes(hashView)) { state.prefs.view = hashView; stat
 else if (hashView === 'study' || hashView === 'records') { state.prefs.mode = 'study'; state.prefs.studyView = hashView === 'records' ? 'records' : 'today'; }
 initStudy({ toast, openTask: t => openPanel(t), onTimer });
 renderAll();
-if (state.code) { pull(); loadLms(); loadColors(); }
+if (state.code) { pull(); loadLms(); loadColors(); if (storage.get(FB_ADMIN_LOCAL) === '1') loadFeedbackAdmin(); }
 openTaskFromHash();
 
 setInterval(() => {

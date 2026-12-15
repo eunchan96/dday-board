@@ -1415,6 +1415,8 @@ function renderFriendsBtn() {
   badge.hidden = !n && !req;
   badge.textContent = req ? `+${req}` : n;
   badge.classList.toggle('req', !!req);
+  const tb = $('#tabFriendsBadge');
+  if (tb) { tb.hidden = !n && !req; tb.textContent = req ? `+${req}` : n; tb.classList.toggle('req', !!req); }
   const btn = $('#btnFriends');
   if (btn) btn.title = req ? `친구 신청 ${req}개` : n ? `친구 ${n}명 공부 중` : '친구';
 }

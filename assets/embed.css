@@ -118,3 +118,12 @@ body {
 .tm-btn:active { transform: scale(.98); }
 .tm-today { margin: 12px 6px 0; text-align: center; color: var(--faint); font-size: 12px; }
 .tm-msg { margin: 4px 6px 0; text-align: center; color: var(--sub); font-size: 12px; }
+
+/* 일간 기록: 날짜 줄 */
+.rnav { display: flex; align-items: center; gap: 4px; padding: 2px 2px 6px; }
+.rdate { flex: 1; text-align: center; font-weight: 700; font-size: 13px; }
+.rdate.today { color: var(--today); }
+.rbtn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: var(--cell); color: var(--ink); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.rbtn:disabled { opacity: .3; cursor: default; }
+.rbtn:not(:disabled):hover { background: var(--rule); }
+.rback { margin-left: 2px; padding: 0 9px; height: 28px; border: 0; border-radius: 6px; background: var(--cell); color: var(--today); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }

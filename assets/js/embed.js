@@ -105,29 +105,43 @@ const clock = iso => { const x = new Date(iso); return `${pad(x.getHours())}:${p
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? `${h}:` : '') + `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 const subjColor = c => (c && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : 'var(--faint)');
 
-let recData = null;
+let recData = null, recDay = null;     // recDay: 보고 있는 날짜 (null = 오늘)
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const shiftDay = (key, n) => { const x = new Date(`${key}T12:00:00`); x.setDate(x.getDate() + n); return dayKey(x); };
+
 function renderRecord(d) {
   recData = d;
-  const st = d.study || {};
   const now = new Date();
-  const t = st.timer;
+  const isToday = d.day === d.today;
+  const t = isToday ? d.timer : null;
   const liveOn = !!(t && t.phase === 'focus' && t.running && t.segStart && t.sessStart);
-  const segs = (st.sessions || []).map(s => ({ a: new Date(s.start), b: new Date(s.end), c: s.c, name: s.subject || '과목 없음', sec: s.seconds }));
-  if (liveOn) segs.push({ a: new Date(t.sessStart), b: now, c: st.timerColor, name: t.label || t.subject || '공부 중', live: true });
+  const segs = (d.sessions || []).map(s => ({ a: new Date(s.start), b: new Date(s.end), c: s.c, name: s.subject || '과목 없음', sec: s.seconds }));
+  if (liveOn) segs.push({ a: new Date(t.sessStart), b: now, c: d.timerColor, name: t.label || t.subject || '공부 중', live: true });
   const liveSec = liveOn ? Math.floor(((t.acc || 0) + now.getTime() - t.segStart) / 1000) : 0;
-  const sec = (st.today || 0) + liveSec;
-  const goal = st.goal || 0;
+  const sec = (d.total || 0) + liveSec;
+  const goal = d.goal || 0;
+
+  // 날짜 줄: ‹ 12월 15일 (화) ›  (오늘이면 › 는 막고, 다른 날이면 오늘로 돌아가는 버튼)
+  const dt = new Date(`${d.day}T12:00:00`);
+  const nav = el('div', 'rnav');
+  const prev = el('button', 'rbtn', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', '전날');
+  const next = el('button', 'rbtn', '›'); next.type = 'button'; next.setAttribute('aria-label', '다음 날'); next.disabled = isToday;
+  prev.onclick = () => gotoDay(shiftDay(d.day, -1));
+  next.onclick = () => gotoDay(shiftDay(d.day, 1) >= d.today ? null : shiftDay(d.day, 1));
+  const label = el('span', 'rdate' + (isToday ? ' today' : ''), `${isToday ? '오늘 · ' : ''}${dt.getMonth() + 1}월 ${dt.getDate()}일 (${WD[dt.getDay()]})`);
+  nav.append(prev, label, next);
+  if (!isToday) { const back = el('button', 'rback', '오늘'); back.type = 'button'; back.onclick = () => gotoDay(null); nav.append(back); }
 
   const total = el('p', 'total', spent(sec) || '0분');
   const head = el('div', 'thead'); head.append(total, el('span', 'goal-txt', goal ? `목표 ${spent(goal)}` : ''));
   const bar = el('div', 'goal'), fill = el('i'); fill.style.width = goal ? `${Math.min(100, sec / goal * 100)}%` : '0'; bar.append(fill);
 
-  // 타임라인: 기본 08시 ~ 다음 날 02시, 기록이 있으면 넓힘 (공부 탭과 같음)
-  const sd = new Date(now.getTime() - DAY_SHIFT);
-  const mid = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate()).getTime();
+  // 타임라인: 기본 08시 ~ 다음 날 02시, 기록이 있으면 넓힘 (공부 탭과 같음). 지금 선은 오늘만
+  const mid = new Date(`${d.day}T00:00:00`).getTime();
   const toH = x => (x.getTime() - mid) / 3.6e6;
   const nowH = toH(now);
-  let lo = Math.min(8, Math.floor(nowH)), hi = Math.max(26, Math.floor(nowH) + 1);
+  let lo = 8, hi = 26;
+  if (isToday) { lo = Math.min(lo, Math.floor(nowH)); hi = Math.max(hi, Math.floor(nowH) + 1); }
   for (const g of segs) { lo = Math.min(lo, Math.floor(toH(g.a))); hi = Math.max(hi, Math.ceil(toH(g.b))); }
   lo = Math.max(5, lo); hi = Math.min(29, hi);
   const ol = el('ol', 'timeline');
@@ -142,7 +156,7 @@ function renderRecord(d) {
       i.title = `${g.name} · ${clock(g.a)}–${clock(g.b)}`;
       track.append(i);
     }
-    if (nowH >= hr && nowH < hr + 1) { const n = el('b', 'tl-now'); n.style.left = `${(nowH - hr) * 100}%`; track.append(n); }
+    if (isToday && nowH >= hr && nowH < hr + 1) { const n = el('b', 'tl-now'); n.style.left = `${(nowH - hr) * 100}%`; track.append(n); }
     row.append(el('span', 'tl-h', hr < 24 ? String(hr) : pad(hr - 24)), track);
     ol.append(row);
   }
@@ -159,9 +173,25 @@ function renderRecord(d) {
     subs.append(li);
   }
   const frag = document.createDocumentFragment();
-  frag.append(head, bar, ol);
+  frag.append(nav, head, bar, ol);
   if (subs.children.length) frag.append(subs);
   root.replaceChildren(frag);
+}
+function gotoDay(key) { recDay = key; recData = null; loadRecord(); }
+document.addEventListener('keydown', e => {
+  if (VIEW !== 'record' || !recData) return;
+  if (e.key === 'ArrowLeft') gotoDay(shiftDay(recData.day, -1));
+  else if (e.key === 'ArrowRight' && recData.day !== recData.today) { const n = shiftDay(recData.day, 1); gotoDay(n >= recData.today ? null : n); }
+});
+async function loadRecord() {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(KEY)) { note('주소에 위젯 열쇠가 없어요 · /embed?key=위젯열쇠'); return; }
+  try {
+    const d = await rpc('dday_svc_study_day', { p_key: KEY, p_day: recDay });
+    if (!d) { note('위젯 주소가 바뀌었어요. 설정에서 임베드 주소를 다시 복사해 주세요'); return; }
+    renderRecord(d);
+  } catch (e) {
+    if (!root.firstChild) note('불러오지 못했어요');
+  }
 }
 setInterval(() => { if (VIEW === 'record' && recData) renderRecord(recData); }, 30e3);   // 지금 선과 공부 중 막대를 움직임
 
@@ -371,12 +401,13 @@ async function load() {
     if (!root.firstChild) note('불러오지 못했어요');   // 이미 보이던 게 있으면 그대로 둔다
     return;
   }
-  ({ calendar: renderCalendar, record: renderRecord, list: renderList })[VIEW](d);
+  ({ calendar: renderCalendar, list: renderList })[VIEW](d);
 }
 
 if (VIEW === 'timer') startTimerView();
 else {
-  load();
-  setInterval(load, 5 * 60e3);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  const reload = VIEW === 'record' ? loadRecord : load;
+  reload();
+  setInterval(reload, 5 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
 }
