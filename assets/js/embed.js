@@ -169,7 +169,7 @@ setInterval(() => { if (VIEW === 'record' && recData) renderRecord(recData); }, 
 // 앱 공부 탭의 타이머와 같은 상태(보드의 study_timer)를 읽고 써서, 어디서 켜도 같은 타이머가 이어진다
 const MIN_SAVE = 60, WATCH_MAX = 12 * 3600e3;
 const NEW_TIMER = { mode: 'p25', phase: 'idle', running: false, segStart: null, acc: 0, sessStart: null, subject: '', taskId: null, planId: null, label: '', updatedAt: 0 };
-let tm = { ...NEW_TIMER }, subjects = {}, todaySec = 0, goalSec = 0, tmMsg = '', busy = false, tmReady = false;
+let tm = { ...NEW_TIMER }, subjects = {}, todaySec = 0, tmMsg = '', busy = false, tmReady = false;
 const isPomo = () => tm.mode !== 'watch';
 const lenOf = () => (isPomo() ? (tm.phase === 'rest' ? MODES[tm.mode].rest : MODES[tm.mode].focus) * 60e3 : WATCH_MAX);
 const elapsedOf = (now = Date.now()) => (tm.acc || 0) + (tm.running && tm.segStart ? now - tm.segStart : 0);
@@ -205,7 +205,7 @@ const toIdle = () => Object.assign(tm, { phase: 'idle', running: false, segStart
 async function startTimer() {
   if (busy || tm.phase !== 'idle') return;
   busy = true; tmMsg = '';
-  const mode = document.getElementById('tmMode').value, subject = document.getElementById('tmSubject').value;
+  const mode = selMode, subject = selSubject;
   const now = Date.now();
   Object.assign(tm, { mode, subject, label: '', taskId: null, planId: null, phase: 'focus', running: true, acc: 0, segStart: now, sessStart: now });
   if (!(await saveState())) { toIdle(); tm.updatedAt = 0; }       // 못 올렸으면 시작하지 않은 걸로
@@ -250,7 +250,7 @@ async function pollTimer() {
   if (busy) return;
   try {
     const r = await call('dday_svc_timer', { p_key: KEY });
-    subjects = r.subjects || {}; goalSec = r.goal || 0;
+    subjects = r.subjects || {};
     const remote = r.timer && typeof r.timer === 'object' ? r.timer : null;
     if (remote && Number(remote.updatedAt) > (tm.updatedAt || 0)) tm = { ...NEW_TIMER, ...remote };
     // 오늘 시간은 서버가 센 것 + 이 창에서 방금 끝낸 것 (서버가 이미 센 뒤라면 서버 값이 맞음)
@@ -269,45 +269,87 @@ function paintTimer() {
   if (!tmReady) return;
   const k = [tm.phase, tm.running, tm.updatedAt, tm.mode, tm.subject, Object.keys(subjects).join()].join('|');
   if (k !== tmBuiltKey) { tmBuiltKey = k; buildTimer(); }
-  const m = document.getElementById('tmMsg'); if (m) m.textContent = tmMsg;
+  const m = document.getElementById('tmMsg'); if (m) { m.textContent = tmMsg; m.hidden = !tmMsg; }
   const now = Date.now();
   const idle = tm.phase === 'idle';
-  const rest = tm.phase === 'rest';
   const live = !idle && tm.running;
-  const shown = idle ? 0 : isPomo() ? Math.max(0, lenOf() - elapsedOf(now)) : elapsedOf(now);
   const box = document.getElementById('tmBox');
   box.classList.toggle('on', live);
-  box.classList.toggle('rest', rest);
+  box.classList.toggle('rest', tm.phase === 'rest');
   box.style.setProperty('--c', subjColor(subjects[tm.subject]));
-  document.getElementById('tmTime').textContent = idle ? '' : hms(shown);
+  const t = document.getElementById('tmTime');
+  if (t) t.textContent = hms(isPomo() ? Math.max(0, lenOf() - elapsedOf(now)) : elapsedOf(now));
   const focusSec = tm.phase === 'focus' && live ? Math.floor(elapsedOf(now) / 1000) : 0;
-  const sec = todaySec + focusSec;
-  document.getElementById('tmToday').textContent = `오늘 ${spent(sec) || '0분'}${goalSec ? ` · 목표 ${spent(goalSec)}` : ''}`;
-  const f = document.getElementById('tmFill'); f.style.width = goalSec ? `${Math.min(100, sec / goalSec * 100)}%` : '0';
+  document.getElementById('tmToday').textContent = `오늘 ${spent(todaySec + focusSec) || '0분'}`;
 }
+
+// 시작 전에 고르는 값 (상태가 새로 바뀔 때만 서버 값으로 다시 맞춤)
+let selMode = 'p25', selSubject = '', selFor = -1;
+const MODE_ITEMS = [{ v: 'p25', t: '뽀모도로 25분' }, { v: 'p50', t: '뽀모도로 50분' }, { v: 'watch', t: '스톱워치' }];
+let closeMenu = () => {};
+document.addEventListener('click', e => { if (!e.target.closest('.tm-chips, .tm-panel')) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+
+// 눌러서 고르는 작은 목록 (브라우저 기본 드롭다운 대신). 작은 블록에서 잘리지 않게 아래로 펼침
+function chooserRow(menus) {
+  const chips = el('div', 'tm-chips'), panel = el('div', 'tm-panel');
+  panel.hidden = true; panel.setAttribute('role', 'listbox');
+  let open = null;
+  const paintChips = () => menus.forEach((m, i) => {
+    const it = m.items.find(x => x.v === m.get()) || m.items[0];
+    const b = m.btn;
+    b.replaceChildren(...(it.c ? [Object.assign(el('i', 'dot'), { style: `background:${it.c}` })] : []), el('span', 'ct', it.t), el('i', 'car'));
+    b.setAttribute('aria-expanded', String(open === i));
+    b.classList.toggle('open', open === i);
+  });
+  const show = () => {
+    panel.hidden = open == null;
+    if (open == null) { paintChips(); return; }
+    const m = menus[open];
+    panel.replaceChildren(...m.items.map(it => {
+      const o = el('button', 'tm-opt' + (it.v === m.get() ? ' sel' : ''));
+      o.type = 'button'; o.setAttribute('role', 'option'); o.setAttribute('aria-selected', String(it.v === m.get()));
+      if (it.c) o.append(Object.assign(el('i', 'dot'), { style: `background:${it.c}` }));
+      o.append(el('span', null, it.t));
+      o.onclick = () => { m.set(it.v); open = null; show(); };
+      return o;
+    }));
+    paintChips();
+  };
+  menus.forEach((m, i) => {
+    m.btn = el('button', 'tm-chip'); m.btn.type = 'button';
+    m.btn.setAttribute('aria-haspopup', 'listbox'); m.btn.setAttribute('aria-label', m.label);
+    m.btn.onclick = () => { open = open === i ? null : i; show(); };
+    chips.append(m.btn);
+  });
+  closeMenu = () => { if (open != null) { open = null; show(); } };
+  paintChips();
+  return [chips, panel];
+}
+
 function buildTimer() {
+  if (selFor !== tm.updatedAt) { selMode = tm.mode in MODES ? tm.mode : 'p25'; selSubject = tm.subject || ''; selFor = tm.updatedAt; }
+  if (selSubject && !(selSubject in subjects)) selSubject = '';
   const idle = tm.phase === 'idle';
   const box = el('div', 'tm'); box.id = 'tmBox';
-  const what = el('p', 'tm-what', idle ? '공부 타이머' : tm.phase === 'rest' ? '쉬는 시간' : (tm.label || tm.subject || '공부 중'));
-  const time = el('p', 'tm-time'); time.id = 'tmTime';
-  box.append(what, time);
   if (idle) {
-    const mode = el('select', 'tm-sel'); mode.id = 'tmMode'; mode.setAttribute('aria-label', '타이머 종류');
-    for (const [v, t] of [['p25', '25분 집중 · 5분 휴식'], ['p50', '50분 집중 · 10분 휴식'], ['watch', '스톱워치']]) mode.append(new Option(t, v, false, v === tm.mode));
-    const sub = el('select', 'tm-sel'); sub.id = 'tmSubject'; sub.setAttribute('aria-label', '과목');
-    sub.append(new Option('과목 없음', '', false, !tm.subject));
-    for (const n of Object.keys(subjects).sort((a, b) => a.localeCompare(b, 'ko'))) sub.append(new Option(n, n, false, n === tm.subject));
+    const subItems = [{ v: '', t: '과목 없음' }, ...Object.keys(subjects).sort((a, b) => a.localeCompare(b, 'ko')).map(n => ({ v: n, t: n, c: subjColor(subjects[n]) }))];
+    const [chips, panel] = chooserRow([
+      { label: '타이머 종류', items: MODE_ITEMS, get: () => selMode, set: v => { selMode = v; } },
+      { label: '과목', items: subItems, get: () => selSubject, set: v => { selSubject = v; } },
+    ]);
     const go = el('button', 'tm-btn go', '시작'); go.type = 'button'; go.onclick = startTimer;
-    const row = el('div', 'tm-row'); row.append(mode, sub);
-    box.append(row, go);
+    box.append(chips, panel, go);
   } else {
-    const stop = el('button', 'tm-btn', tm.phase === 'rest' ? '쉬는 시간 끝' : '끝내기'); stop.type = 'button'; stop.onclick = stopTimer;
-    box.append(stop);
+    const what = tm.phase === 'rest' ? '휴식' : (tm.label || tm.subject || '');
+    if (what) box.append(el('p', 'tm-what', what));
+    const time = el('p', 'tm-time'); time.id = 'tmTime';
+    const stop = el('button', 'tm-btn', tm.phase === 'rest' ? '휴식 건너뛰기' : '끝내기'); stop.type = 'button'; stop.onclick = stopTimer;
+    box.append(time, stop);
   }
-  const bar = el('div', 'goal'), fill = el('i'); fill.id = 'tmFill'; bar.append(fill);
   const today = el('p', 'tm-today'); today.id = 'tmToday';
-  const msg = el('p', 'tm-msg'); msg.id = 'tmMsg'; msg.setAttribute('role', 'status');
-  root.replaceChildren(box, bar, today, msg);
+  const msg = el('p', 'tm-msg'); msg.id = 'tmMsg'; msg.setAttribute('role', 'status'); msg.hidden = true;
+  root.replaceChildren(box, today, msg);
 }
 function startTimerView() {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(KEY)) { note('타이머 주소가 아니에요 · 설정 → 위젯에서 타이머 주소를 만들어 복사해 주세요'); return; }
