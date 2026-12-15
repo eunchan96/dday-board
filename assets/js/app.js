@@ -23,7 +23,7 @@ import {
 } from './groups.js';
 import { subjectPicker, taskSubjects, rememberSubject, customSubjects, setCustomSubjects, forgetSubject, addCustomSubject } from './subject-picker.js';
 import { initScrollbar } from './scrollbar.js';
-import { initUi, openChoice } from './ui.js';
+import { initUi, openChoice, confirmDialog } from './ui.js';
 import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, handleKey as studyKey, loadStudy, setFriendTab, friendsTab, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
 
 const SYNC_INTERVAL = 30000;
@@ -62,7 +62,7 @@ function applyTheme() {
   const pick = { light: '#FFFFFF', dark: '#10141F' };
   metas.forEach((m, i) => m.setAttribute('content', pick[t] || (i === 0 ? pick.light : pick.dark)));
   $('meta[name="color-scheme"]')?.setAttribute('content', pick[t] ? t : 'light dark');
-  $$('#themePicker button').forEach(b => b.setAttribute('aria-checked', b.dataset.theme === t ? 'true' : 'false'));
+  const tp = $('#themePicker'); if (tp) tp.value = t === 'light' || t === 'dark' ? t : 'system';
 }
 
 /* ───── 분류 (학기 · 기간 · 넓은 의미의 과목) ───── */
@@ -466,24 +466,14 @@ function renderGroupsEditor() {
       h('b', null, g.name, now.has(g.id) ? h('span', { class: 'grp-now', title: '"지금" 보기에 들어 있어요' }, '지금') : null),
       h('span', { class: 'set-sub' }, periodText(g))),
     iconBtn(EDIT_SVG, `${g.name} 수정`, () => { groupEdit = { ...g }; renderColors(); }),
-    iconBtn(TRASH_SVG, `${g.name} 삭제`, () => {
-      if (!confirmRemove(g)) return;
+    iconBtn(TRASH_SVG, `${g.name} 삭제`, async () => {
+      if (!(await confirmDialog({ title: `"${g.name}" 분류를 삭제할까요?`, message: '분류만 지워요. 일정은 그대로 남아요.', confirmText: '삭제', danger: true }))) return;
       removeGroup(g.id); renderAll(); renderColors(); toast(`"${g.name}" 분류를 삭제했어요. 일정은 그대로 있어요`);
     }, 'cr-del')));
   fill(box, rows,
     groupEdit && !groupEdit.id ? editor(groupEdit)
       : h('div', { class: 'set-row grp-add-row' }, h('button', { type: 'button', class: 'btn sm ghost grp-add', onclick: () => { groupEdit = { id: null, name: '', start: '', end: '' }; renderColors(); } }, '+ 분류 추가')));
 }
-// 삭제 확인은 버튼을 한 번 더 누르게 (브라우저 확인 창 대신)
-let removeArm = null;
-function confirmRemove(g) {
-  if (removeArm === g.id) { removeArm = null; return true; }
-  removeArm = g.id;
-  toast(`"${g.name}" 분류를 삭제하려면 한 번 더 눌러 주세요`);
-  setTimeout(() => { if (removeArm === g.id) removeArm = null; }, 4000);
-  return false;
-}
-
 /* ───── 위쪽 보기 고르기 (지금 · 분류 · 전체) ───── */
 function scopeOptions() {
   const now = new Set(currentIds());
@@ -1034,30 +1024,22 @@ async function openNotices() {
 }
 
 /* ───── 내 캘린더로 보내기 ───── */
-// 주소 "새로 만들기": 이미 있으면 한 번 더 눌러야 만듦(이전 주소가 막히므로). true면 이번 누름은 확인 단계
-const armedBtns = new Map();   // 버튼 → 원래 글자
-function needConfirm(btn, exists) {
-  if (exists && !armedBtns.has(btn)) {
-    armedBtns.set(btn, btn.textContent); btn.textContent = '다시 눌러 확인'; btn.classList.add('danger');
-    return true;
-  }
-  resetConfirm(btn);
-  return false;
-}
-function resetConfirm(btn) {
-  if (armedBtns.has(btn)) { btn.textContent = armedBtns.get(btn); armedBtns.delete(btn); }
-  btn.classList.remove('danger');
-}
+// 주소 "새로 만들기": 이미 있으면 먼저 물어봄 (이전 주소가 막히므로)
+const confirmNewKey = (exists, what) => !exists || confirmDialog({
+  title: `${what}을 새로 만들까요?`,
+  message: '이전 주소는 더 이상 쓸 수 없어요. 이미 붙여 둔 곳은 새 주소로 바꿔야 해요.',
+  confirmText: '새로 만들기', danger: true,
+});
 let calExists = false;
 async function loadCalendar() {
-  $('#calBox').hidden = true; $('#calMsg').textContent = ''; resetConfirm($('#btnCalKey'));
+  $('#calBox').hidden = true; $('#calMsg').textContent = '';
   try { calExists = !!(await api.calendarStatus(state.code)); } catch { calExists = false; }
   $('#calSub').textContent = calExists ? '만든 주소가 있어요' : '구글 · 아이폰 캘린더에 보내요';
   $('#btnCalKey').textContent = calExists ? '새로 만들기' : '주소 만들기';
 }
 async function makeCalendarKey() {
   const btn = $('#btnCalKey'), msg = $('#calMsg');
-  if (needConfirm(btn, calExists)) return;
+  if (!(await confirmNewKey(calExists, '구독 주소'))) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const key = await api.calendarKey(state.code);
@@ -1124,7 +1106,6 @@ async function loadWidget() {
   paintEmbed();
   $('#widgetSub').hidden = !!saved;
   $('#widgetSub').textContent = widgetExists ? '이 기기에는 주소가 없어요' : '폰 홈 화면에 넣어요';
-  resetConfirm($('#btnWidgetKey'));
   $('#btnWidgetKey').textContent = widgetExists ? '새로 만들기' : '주소 만들기';
   // 노션 타이머 주소: 켜고 끌 수 있는 별도 열쇠 (위젯 열쇠와 따로)
   try { timerExists = !!(await api.timerKeyStatus(state.code)); } catch { timerExists = false; }
@@ -1133,14 +1114,13 @@ async function loadWidget() {
   if (tsaved) $('#timerUrl').value = tsaved;
   $('#timerSub').hidden = !!tsaved;
   $('#timerSub').textContent = timerExists ? '이 기기에는 주소가 없어요' : '노션에서 타이머를 켜고 꺼요';
-  resetConfirm($('#btnTimerKey'));
   $('#btnTimerKey').textContent = timerExists ? '새로 만들기' : '주소 만들기';
 }
 let timerExists = false;
 const TIMER_LOCAL = 'ddayboard.timerEmbedUrl';
 async function makeTimerKey() {
   const btn = $('#btnTimerKey'), msg = $('#widgetMsg');
-  if (needConfirm(btn, timerExists)) return;
+  if (!(await confirmNewKey(timerExists, '타이머 주소'))) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const key = await api.timerKey(state.code);
@@ -1152,7 +1132,7 @@ async function makeTimerKey() {
 }
 async function makeWidgetKey() {
   const btn = $('#btnWidgetKey'), msg = $('#widgetMsg');
-  if (needConfirm(btn, widgetExists)) return;
+  if (!(await confirmNewKey(widgetExists, '위젯 주소'))) return;
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const url = `${WIDGET_URL}?k=${await api.widgetKey(state.code)}`;
@@ -1391,8 +1371,8 @@ function renderEtcPicker() {
         h('span', null, '목록에는 안 보이게 (캘린더 · 위젯에만)')),
       msg,
       h('div', { class: 'etc-actions' },
-        edit.id && !fixed ? h('button', { type: 'button', class: 'btn sm ghost danger-text', onclick: () => {
-          if (!confirm(`"${edit.name || '종류'}"를 지울까요? 이 종류로 만든 일정은 그냥 '기타'가 돼요.`)) return;
+        edit.id && !fixed ? h('button', { type: 'button', class: 'btn sm ghost danger-text', onclick: async () => {
+          if (!(await confirmDialog({ title: `"${edit.name || '종류'}"를 지울까요?`, message: "이 종류로 만든 일정은 그냥 '기타'가 돼요.", confirmText: '지우기', danger: true }))) return;
           if (ui.etcType === edit.id) ui.etcType = null;
           ui.etcEdit = null;
           saveEtcTypes(list.filter(e => e.id !== edit.id));
@@ -1657,13 +1637,9 @@ function flashButton(btn, label) {
   btn._flash = setTimeout(() => { btn.textContent = btn.dataset.label; btn.classList.remove('flash-ok'); delete btn.dataset.label; }, 1600);
 }
 
-function armTwice(btn, label, confirmLabel, action) {
-  let armed = null;
-  btn.addEventListener('click', () => {
-    if (armed) { clearTimeout(armed); armed = null; btn.textContent = label; action(); return; }
-    btn.textContent = confirmLabel;
-    armed = setTimeout(() => { armed = null; btn.textContent = label; }, 3000);
-  });
+// 해제 같은 되돌리기 어려운 버튼: 누르면 먼저 확인 창
+function confirmClick(btn, opts, action) {
+  btn.addEventListener('click', async () => { if (await confirmDialog({ danger: true, ...opts })) action(); });
 }
 
 async function runLmsSync(button, { quiet = false } = {}) {
@@ -1939,7 +1915,7 @@ function bind() {
     $('#btnShowCode').textContent = codeShown ? '숨기기' : '보기';
   });
   $('#btnCopyCode').addEventListener('click', () => copyText(state.code, $('#codeText'), $('#copyMsg'), $('#btnCopyCode')));
-  $$('#themePicker button').forEach(b => b.addEventListener('click', () => setPref('theme', b.dataset.theme)));
+  $('#themePicker').addEventListener('change', e => setPref('theme', e.target.value));
 
   $('#btnFeedSave').addEventListener('click', async () => {
     const url = $('#feedUrl').value.trim(), msg = $('#feedMsg');
@@ -2000,7 +1976,7 @@ function bind() {
       msg.className = 'msg err'; msg.textContent = errText(err);
     } finally { btn.disabled = false; }
   });
-  armTwice($('#btnKcuClear'), '사이버대 해제', '한 번 더 누르면 해제돼요', async () => {
+  confirmClick($('#btnKcuClear'), { title: '숭실사이버대 연결을 해제할까요?', message: '저장해 둔 아이디 · 비밀번호를 바로 지워요. 가져온 일정은 그대로 남아요.', confirmText: '해제' }, async () => {
     const msg = $('#kcuMsg');
     try { await kcuClear(); msg.className = 'msg'; msg.textContent = '사이버대 연결을 해제하고 저장한 아이디 · 비밀번호를 지웠어요. 가져온 일정은 남아 있어요.'; }
     catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
@@ -2025,12 +2001,12 @@ function bind() {
   });
   $('#btnTokenChange').addEventListener('click', () => { tokenEditing = !tokenEditing; renderLms(); if (tokenEditing) ($('#lmsLoginForm').hidden ? $('#tokenInput') : $('#lmsId')).focus(); });
   $('#tokenInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) $('#btnTokenSave').click(); });
-  armTwice($('#btnTokenClear'), '토큰 해제', '한 번 더 누르면 해제돼요', async () => {
+  confirmClick($('#btnTokenClear'), { title: '스마트캠퍼스 연결을 해제할까요?', message: '저장해 둔 토큰을 지워요. 가져온 과제는 그대로 남아요.', confirmText: '해제' }, async () => {
     const msg = $('#tokenMsg');
     try { await setToken(null); msg.className = 'msg'; msg.textContent = '토큰을 지웠어요. 스마트캠퍼스 설정에서도 그 토큰을 삭제해 주세요.'; }
     catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
   });
-  armTwice($('#btnFeedClear'), '피드 해제', '한 번 더 누르면 해제돼요', async () => {
+  confirmClick($('#btnFeedClear'), { title: '캘린더 피드를 해제할까요?', message: '이 피드로는 더 이상 과제를 가져오지 않아요. 가져온 과제는 남아요.', confirmText: '해제' }, async () => {
     try { await setFeed(null); $('#feedMsg').className = 'msg'; $('#feedMsg').textContent = '피드 연동을 해제했어요. 가져온 과제는 남아 있어요.'; }
     catch (e) { $('#feedMsg').className = 'msg err'; $('#feedMsg').textContent = errText(e); }
   });
@@ -2045,7 +2021,7 @@ function bind() {
     } catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
   });
   $('#btnExport').addEventListener('click', () => copyText(exportBackup(), $('#importText'), $('#importMsg'), $('#btnExport')));
-  armTwice($('#btnDisconnect'), '이 기기 연결 해제', '한 번 더 누르면 해제돼요', () => {
+  confirmClick($('#btnDisconnect'), { title: '이 기기에서 연결을 해제할까요?', message: '서버의 과제는 그대로 남아요. 다시 쓰려면 보드 코드가 필요해요.', confirmText: '해제' }, () => {
     closeSettings();
     const code = state.code;
     disablePush(code).catch(() => {});   // 이 기기 알림도 함께 끔

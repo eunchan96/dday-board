@@ -113,6 +113,36 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
   return close;
 }
 
+/* ───── 확인 창: 되돌릴 수 없는 일 앞에서 한 번 묻기 (예: 연결 해제, 주소 새로 만들기) ───── */
+export function confirmDialog({ title, message = '', confirmText = '확인', cancelText = '취소', danger = false }) {
+  closeLayer();
+  return new Promise(resolve => {
+    let done = false;
+    const dismiss = () => finish(false);
+    const finish = v => {
+      if (done) return;
+      done = true;
+      if (current === dismiss) { current = null; layerAnchor = null; }
+      document.removeEventListener('keydown', esc, true);
+      root.remove();
+      resolve(v);
+    };
+    const esc = e => onEsc(e, dismiss);
+    const cancel = h('button', { type: 'button', class: 'btn', onclick: dismiss }, cancelText);
+    const ok = h('button', { type: 'button', class: `btn ${danger ? 'danger-fill' : 'primary'}`, onclick: () => finish(true) }, confirmText);
+    const root = h('div', { class: 'dlg-root' },
+      h('div', { class: 'dlg-scrim', onclick: dismiss }),
+      h('div', { class: 'dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h3', null, title),
+        message ? h('p', null, message) : null,
+        h('div', { class: 'dlg-actions' }, cancel, ok)));
+    document.body.append(root);
+    document.addEventListener('keydown', esc, true);
+    current = dismiss; layerAnchor = null;
+    cancel.focus();
+  });
+}
+
 /* ───── 설명 말풍선 (i 버튼): 누르면 그 자리에 떠서 보이고, 다른 곳을 누르면 닫힘 ───── */
 let tipFor = null;
 export function showTip(btn, text) {

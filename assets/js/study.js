@@ -8,6 +8,7 @@ import { state, storage, subscribe } from './store.js';
 import { api, errText } from './api.js';
 import { subjectPicker, taskSubjects, rememberSubject } from './subject-picker.js';
 import { ambientControl } from './ambient.js';
+import { confirmDialog } from './ui.js';
 import { inScope } from './groups.js';
 import { initPip, togglePip, pipSupported, pipOpen, renderPip, pipWasClosed } from './pip.js';
 import {
@@ -1578,11 +1579,9 @@ function renderFriendsBody() {
             h('button', { type: 'button', class: 'btn sm primary', onclick: save }, '저장'),
             h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { friendEdit = null; renderFriends(); } }, '취소')));
       }
-      let armed = null;
       const cut = h('button', { type: 'button', class: 'btn sm ghost danger-text' }, '끊기');
-      cut.addEventListener('click', () => {
-        if (!armed) { cut.textContent = '한 번 더'; armed = setTimeout(() => { armed = null; cut.textContent = '끊기'; }, 3000); return; }
-        clearTimeout(armed);
+      cut.addEventListener('click', async () => {
+        if (!(await confirmDialog({ title: `${f.nickname} 님과 친구를 끊을까요?`, message: '서로의 친구 목록에서 사라져요.', confirmText: '끊기', danger: true }))) return;
         friendAction(async () => { study.friends = await api.friendRemove(state.code, f.code); }, `${f.nickname} 님과 친구를 끊었어요`);
       });
       return h('div', { class: 'set-row f-req' },
@@ -1647,15 +1646,9 @@ function renderFriendsBody() {
   const newNick = h('input', { type: 'text', maxlength: 20, value: p.nickname, 'aria-label': '새 닉네임' });
   const saveNick = () => friendAction(async () => { study.profile = await api.studyProfile(state.code, newNick.value); }, '닉네임을 바꿨어요');
   newNick.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) saveNick(); });
-  let armed = null;
   const newCodeBtn = h('button', { type: 'button', class: 'btn sm' }, '새로 만들기');
-  newCodeBtn.addEventListener('click', () => {
-    if (!armed) {
-      newCodeBtn.textContent = '한 번 더 누르면 바뀌어요';
-      armed = setTimeout(() => { armed = null; newCodeBtn.textContent = '새로 만들기'; }, 3000);
-      return;
-    }
-    clearTimeout(armed); armed = null;
+  newCodeBtn.addEventListener('click', async () => {
+    if (!(await confirmDialog({ title: '친구 코드를 새로 만들까요?', message: '이전 코드로는 더 이상 신청할 수 없어요.', confirmText: '새로 만들기', danger: true }))) return;
     friendAction(async () => { study.profile = await api.studyNewCode(state.code); }, '새 코드를 만들었어요. 이전 코드로는 더 이상 신청할 수 없어요');
   });
   fill(body, msg,
