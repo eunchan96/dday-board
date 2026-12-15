@@ -1727,6 +1727,26 @@ function bind() {
   initSwipe();
   routeMsgsToToast();
   $('#friendsClose').addEventListener('click', () => $('#friendsDialog').close());
+  // 피드백: 종류 고르고 글을 적어 보냄 (실패하면 쓴 글은 그대로)
+  let fbKind = 'idea';
+  const paintFbKind = () => $$('#feedbackKind button').forEach(b => b.setAttribute('aria-checked', b.dataset.kind === fbKind ? 'true' : 'false'));
+  paintFbKind();
+  $$('#feedbackKind button').forEach(b => b.addEventListener('click', () => { fbKind = b.dataset.kind; paintFbKind(); }));
+  $('#btnFeedback').addEventListener('click', () => { $('#feedbackMsg').textContent = ''; $('#feedbackDialog').showModal(); $('#feedbackText').focus(); });
+  $('#feedbackClose').addEventListener('click', () => $('#feedbackDialog').close());
+  $('#feedbackForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#feedbackSend'), msg = $('#feedbackMsg'), text = $('#feedbackText').value.trim();
+    if (!text) { msg.className = 'msg err'; msg.textContent = '내용을 적어 주세요'; return; }
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중…';
+    try {
+      await api.feedback(state.code, fbKind, text, $('#feedbackContact').value.trim(), navigator.userAgent.slice(0, 280));
+      $('#feedbackText').value = ''; msg.textContent = '';
+      $('#feedbackDialog').close();
+      toast('보내 주셔서 고마워요');
+    } catch (err) { msg.className = 'msg err'; msg.textContent = errText(err); }
+    finally { btn.disabled = false; }
+  });
   // 창(설정 · 친구 · 공지 · 과목 수정 등) 바깥을 누르면 닫기
   // 창 안에서 누르기 시작해 바깥에서 뗀 경우(글자 고르기 등)는 닫지 않음
   // (새 보드 코드 안내는 꼭 읽어야 해서 제외)
