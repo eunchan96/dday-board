@@ -2876,3 +2876,11 @@ html { scrollbar-gutter: stable; }
 
 /* 랭킹: 내 줄(파란 칸)은 카드 모서리에 맞게 둥글게 */
 .friends-screen .friend-list li { border-radius: 16px; }
+
+/* 설명(i) 버튼: 제목 글자와 같은 높이로 (예전 크기 · 정렬 규칙이 새 아이콘과 어긋나 있었음) */
+.info-btn, #settings .set-text b .info-btn {
+  width: 20px; height: 20px; margin: 0 0 0 4px; padding: 0; border: 0; font-size: 0; line-height: 0;
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: -5px;
+}
+.info-btn svg, #settings .set-text b .info-btn svg { width: 16px; height: 16px; }
+.sec-head .info-btn { margin-left: 0; vertical-align: middle; }
