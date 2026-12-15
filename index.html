@@ -200,11 +200,11 @@
         <h3>학교 연동</h3>
         <div class="sec-head"><h4>스마트캠퍼스</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></svg></span>
             <div class="set-text"><b>연동 상태</b><span class="set-sub" id="lmsState"></span></div>
             <button class="btn sm" id="btnLmsNow" hidden>지금 가져오기</button>
           </div>
-          <div class="set-row" id="tokenBlock">
+          <div class="set-row" id="tokenBlock"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 9.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM3.8 17c.6-3.2 3-5 6.2-5s5.6 1.8 6.2 5"/></svg></span>
             <div class="set-text"><b>스마트캠퍼스 계정</b><span class="set-sub" id="tokenSub">하루 3번 자동으로 가져와요</span></div>
             <div class="set-actions">
               <button class="btn sm" id="btnTokenChange">연결</button>
@@ -274,7 +274,7 @@
   
         <div class="sec-head"><h4>숭실사이버대</h4></div>
         <div class="set-card">
-          <div class="set-row" id="kcuBlock">
+          <div class="set-row" id="kcuBlock"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 9.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM3.8 17c.6-3.2 3-5 6.2-5s5.6 1.8 6.2 5"/></svg></span>
             <div class="set-text"><b>계정</b><span class="set-sub" id="kcuSub">하루 3번 자동으로 가져와요</span></div>
             <div class="set-actions">
               <button class="btn sm" id="btnKcuOpen">연결</button>
@@ -297,14 +297,14 @@
         <h3>알림</h3>
       <div class="sec-head"><h4>마감 알림</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 8a4.5 4.5 0 0 1 9 0c0 4 1.8 5.5 1.8 5.5H3.7S5.5 12 5.5 8zM8.3 16a1.8 1.8 0 0 0 3.4 0"/></svg></span>
             <div class="set-text"><b>이 기기로 알림 받기</b><span class="set-sub" id="pushState"></span></div>
             <div class="set-actions">
               <a class="btn sm" id="pushOpen" href="./#list" target="_blank" rel="noopener" hidden>새 창에서 열기</a>
               <button type="button" class="sw" id="pushSwitch" role="switch" aria-checked="false" aria-label="이 기기로 알림 받기"><i></i></button>
             </div>
           </div>
-          <button type="button" class="set-row nav-row" id="pushLeadsRow">
+          <button type="button" class="set-row nav-row" id="pushLeadsRow"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM10 6.5V10l2.5 1.5"/></svg></span>
             <div class="set-text"><b>알림 시점</b></div>
             <span class="row-value" id="pushLeadsValue"></span>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5l5 5-5 5"/></svg>
@@ -319,12 +319,12 @@
       <section class="set-group" data-tab="push">
         <div class="sec-head"><h4>내 캘린더</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3.5 6.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM3.5 8.5h13M7 3v3M13 3v3"/></svg></span>
             <div class="set-text"><b>캘린더 구독 <button type="button" class="info-btn" aria-controls="infoCal" aria-expanded="false" aria-label="캘린더 구독 설명" title="설명">i</button></b><span class="set-sub" id="calSub">구글 · 아이폰 캘린더에 보내요</span></div>
             <button class="btn sm" id="btnCalKey">주소 만들기</button>
           </div>
           <p class="info-text in-card" id="infoCal" hidden>구독하면 몇 시간마다 저절로 새로 고쳐져요. 이 주소를 아는 사람은 일정을 볼 수 있고, 새로 만들면 이전 주소는 막혀요.</p>
-          <div class="set-row" id="calBox" hidden>
+          <div class="set-row indent" id="calBox" hidden>
             <div class="set-text"><b>구독 주소</b><input type="text" id="calUrl" class="url-plain" readonly aria-label="구독 주소"></div>
             <div class="set-actions">
               <button class="btn sm" id="btnCalCopy">복사</button>
@@ -357,7 +357,7 @@
         <h3>이 기기</h3>
       <div class="sec-head"><h4>기본</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1"/></svg></span>
             <div class="set-text"><b>화면</b><span class="set-sub">자동 = 기기 설정</span></div>
             <div class="segmented" id="themePicker" role="radiogroup" aria-label="테마">
               <button role="radio" data-theme="system">자동</button>
@@ -365,7 +365,7 @@
               <button role="radio" data-theme="dark">어둡게</button>
             </div>
           </div>
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 9V7a4.5 4.5 0 0 1 9 0v2M4.5 9h11v7.5h-11z"/></svg></span>
             <div class="set-text"><b>보드 코드 <button type="button" class="info-btn" aria-controls="infoCode" aria-expanded="false" aria-label="보드 코드 설명" title="설명">i</button></b><input type="text" id="codeText" class="code-plain" readonly aria-label="보드 코드"></div>
             <div class="set-actions">
               <button class="btn sm" id="btnShowCode">보기</button>
@@ -374,11 +374,11 @@
           </div>
           <p class="info-text in-card" id="infoCode" hidden>다른 기기에서 이 코드를 넣으면 같은 보드가 열려요. 코드를 아는 사람은 보드를 고칠 수 있으니 조심해 주세요.</p>
           <p class="msg pad" id="copyMsg" role="status"></p>
-          <div class="set-row" id="installRow" hidden>
+          <div class="set-row" id="installRow" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3.5v9M6.5 9.5L10 13l3.5-3.5M4 16h12"/></svg></span>
             <div class="set-text"><b>앱으로 설치</b><span class="set-sub" id="installHelp">홈 화면에서 바로 열려요</span></div>
             <button class="btn sm" id="btnInstall">설치</button>
           </div>
-          <div class="set-row">
+          <div class="set-row danger-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8 4H5.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1H8M12 7l3 3-3 3M15 10H8"/></svg></span>
             <div class="set-text"><b>연결 해제</b><span class="set-sub">서버의 과제는 그대로 남아요</span></div>
             <button class="btn sm danger ghost" id="btnDisconnect">해제</button>
           </div>
@@ -409,12 +409,12 @@
       <section class="set-group" data-tab="widget">
         <div class="sec-head"><h4>폰 위젯</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 4.5h4v4h-4zM11.5 4.5h4v4h-4zM4.5 11.5h11v4h-11z"/></svg></span>
             <div class="set-text"><b>위젯 주소 <button type="button" class="info-btn" aria-controls="infoWidget" aria-expanded="false" aria-label="위젯 주소 설명" title="설명">i</button></b><span class="set-sub" id="widgetSub">폰 홈 화면에 넣어요</span></div>
             <button class="btn sm" id="btnWidgetKey">주소 만들기</button>
           </div>
           <p class="info-text in-card" id="infoWidget" hidden>이 주소를 아는 사람은 일정과 공부 시간을 볼 수 있어요. 새로 만들면 이전 주소는 막혀요.</p>
-          <div class="set-row" id="widgetBox" hidden>
+          <div class="set-row indent" id="widgetBox" hidden>
             <div class="set-text"><b>주소</b><input type="text" id="widgetUrl" class="url-plain" readonly aria-label="위젯 주소"></div>
             <button class="btn sm primary" id="btnWidgetCopy">복사</button>
           </div>
@@ -463,11 +463,11 @@
   
         <div class="sec-head"><h4>노션</h4></div>
         <div class="set-card">
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></svg></span>
             <div class="set-text"><b>임베드 주소</b><span class="set-sub" id="embedSub">폰 위젯 주소를 먼저 만들어요</span><input type="text" id="embedUrl" class="url-plain" readonly aria-label="노션 임베드 주소" hidden></div>
             <button class="btn sm primary" id="btnEmbedCopy" disabled>복사</button>
           </div>
-          <div class="set-row" id="embedViewRow" hidden>
+          <div class="set-row" id="embedViewRow" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5zM10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></span>
             <div class="set-text"><b>보여 줄 것</b></div>
             <div class="segmented" id="embedView" role="radiogroup" aria-label="임베드 화면">
               <button type="button" role="radio" data-view="">일정</button>
@@ -475,12 +475,12 @@
               <button type="button" role="radio" data-view="record">공부 기록</button>
             </div>
           </div>
-          <div class="set-row">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM10 8v3l2 1.4M8.3 2.8h3.4"/></svg></span>
             <div class="set-text"><b>타이머 주소 <button type="button" class="info-btn" aria-controls="infoTimer" aria-expanded="false" aria-label="타이머 주소 설명" title="설명">i</button></b><span class="set-sub" id="timerSub">노션에서 타이머를 켜고 꺼요</span></div>
             <button class="btn sm" id="btnTimerKey">주소 만들기</button>
           </div>
           <p class="info-text in-card" id="infoTimer" hidden>위 주소들과 달리 이 주소를 아는 사람은 타이머를 켜고 끄고 공부 기록을 남길 수 있어요. 노션 페이지를 다른 사람과 공유할 때 조심하세요. 새로 만들면 이전 주소는 막혀요.</p>
-          <div class="set-row" id="timerBox" hidden>
+          <div class="set-row indent" id="timerBox" hidden>
             <div class="set-text"><b>주소</b><input type="text" id="timerUrl" class="url-plain" readonly aria-label="노션 타이머 주소"></div>
             <button class="btn sm primary" id="btnTimerCopy">복사</button>
           </div>
