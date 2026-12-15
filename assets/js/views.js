@@ -120,7 +120,7 @@ export function renderList(root, tasks, ctx) {
     const head = h('div', { class: `group-head g-${g.key}` },
       h('h3', null, g.name),
       dayHint ? h('span', { class: 'day-hint' }, dayHint) : null,
-      h('span', { class: 'count' }, `${list.length}개`),
+      isDone ? h('span', { class: 'count' }, `${list.length}개`) : null,
       isDone ? h('button', {
         class: 'btn ghost', type: 'button', 'aria-expanded': open ? 'true' : 'false',
         onclick: () => ctx.onToggleDoneGroup(),

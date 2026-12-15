@@ -27,7 +27,7 @@ const MODES = [
 ];
 const GOALS = [60, 120, 180, 240, 300, 360, 480, 600];
 
-let ctx = { toast: () => {}, openTask: () => {}, onTimer: () => {} };
+let ctx = { toast: () => {}, openTask: () => {}, onTimer: () => {}, onFriendsPage: () => {} };
 
 /* ───── 날짜 ───── */
 const studyDate = (d = new Date()) => startOfDay(new Date(new Date(d).getTime() - DAY_SHIFT));
@@ -546,6 +546,7 @@ function svgIcon(d, filled = false) {
 }
 const playIcon = () => svgIcon(['M7 5.2v9.6l7.6-4.8z'], true);
 const pauseIcon = () => svgIcon(['M6.5 5h2.6v10H6.5zM10.9 5h2.6v10h-2.6z'], true);
+const stopIcon = () => svgIcon(['M5.5 5.5h9v9h-9z'], true);
 const skipIcon = () => svgIcon(['M5.5 5.2v9.6l6.6-4.8zM13.2 5h2.2v10h-2.2z'], true);
 const plusIcon = () => svgIcon(['M10 4.5v11M4.5 10h11']);
 const watchIcon = () => svgIcon(['M10 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM10 8v3l2 1.4M8.3 2.8h3.4M15 5.5l1.2-1.2']);
@@ -633,7 +634,9 @@ function build(root) {
     h('aside', { class: 'st-right', 'aria-label': '오늘 타임라인' }, el.dayHead, el.timeline, el.addBox.box, el.todaySubj));
 
   /* 기록 */
-  el.recModes = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': '기간' });
+  el.recModes = h('select', { class: 'goal-select', 'aria-label': '기간' },
+    [['week', '주간'], ['month', '월간'], ['year', '1년']].map(([k, l]) => h('option', { value: k }, l)));
+  el.recModes.addEventListener('change', () => { rec.mode = el.recModes.value; rec.anchor = rec.day ? new Date(`${rec.day}T00:00`) : studyDate(); renderRecords(); });
   el.recTitle = h('button', { type: 'button', class: 'rec-title', title: '이번 기간으로' });
   el.recPrev = h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': '이전' }, prevIcon());
   el.recNext = h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': '다음' }, nextIcon());
@@ -647,7 +650,7 @@ function build(root) {
   // 오른쪽 날짜 칸은 오늘 탭의 타임라인 칸과 같은 자리 · 같은 모양 (탭을 오가도 타임라인이 그대로)
   el.recRoot = h('div', { class: 'st-records' },
     h('div', { class: 'rec-left' },
-      h('div', { class: 'rec-bar' }, el.recModes, h('div', { class: 'rec-nav' }, el.recPrev, el.recTitle, el.recNext)),
+      h('div', { class: 'rec-bar' }, h('div', { class: 'rec-nav' }, el.recPrev, el.recTitle, el.recNext), el.recModes),
       el.recSummary,
       el.recMain),
     el.recDay);
@@ -657,7 +660,31 @@ function build(root) {
 }
 
 // ▶ · ❚❚ · ■ 는 상단바(친구 버튼 왼쪽)에. 오늘 · 기록 어느 탭에서든 쓸 수 있게
+// 폰: 오른쪽 아래에 떠 있는 타이머. 쉬는 중이면 ▶ 하나, 돌고 있으면 [시간][■]
+function renderTimerFab() {
+  const fab = $('#timerFab');
+  if (!fab) return;
+  const idle = timer.phase === 'idle';
+  const rest = timer.phase === 'rest';
+  fab.hidden = false;
+  fab.className = `timer-fab ${idle ? 'idle' : rest ? 'rest' : 'on'}`;
+  fab.style.setProperty('--c', rest ? 'var(--green)' : subjectColor(timer.subject));
+  const go = h('button', {
+    type: 'button', class: 'fab-go',
+    title: idle ? '타이머 시작' : rest ? '쉬는 시간 끝' : '끝내기',
+    'aria-label': idle ? '타이머 시작' : rest ? '쉬는 시간 끝내기' : '끝내고 기록',
+    onclick: idle ? startByUser : rest ? toIdle : stop,
+  }, idle ? playIcon() : stopIcon());
+  if (idle) { fab.replaceChildren(go); return; }
+  const t = timerSummary();
+  fab.replaceChildren(
+    h('button', { type: 'button', class: 'fab-time', title: '공부 화면으로', 'aria-label': '공부 화면으로', dataset: { fab: 'open' } },
+      h('i'), h('span', { id: 'fabTime' }, t ? t.text : '')),
+    go);
+}
+
 function renderTopTimer() {
+  renderTimerFab();
   const box = $('#topTimer');
   if (!box) return;
   const idle = timer.phase === 'idle';
@@ -1219,10 +1246,7 @@ function renderRecords() {
   // 1년(잔디)은 날짜별 합계만 쓰므로 기록을 더 불러오지 않음
   if (rec.mode !== 'year') ensureRange(p.start, p.end);
 
-  el.recModes.replaceChildren(...[['week', '주간'], ['month', '월간'], ['year', '1년']].map(([k, l]) => h('button', {
-    type: 'button', role: 'radio', 'aria-checked': rec.mode === k ? 'true' : 'false',
-    onclick: () => { rec.mode = k; rec.anchor = rec.day ? new Date(`${rec.day}T00:00`) : today; renderRecords(); },
-  }, l)));
+  el.recModes.value = rec.mode;
   el.recTitle.textContent = periodTitle(p);
   el.recNext.disabled = p.end > today;
 
@@ -1415,17 +1439,29 @@ function renderFriendsBtn() {
   badge.hidden = !n && !req;
   badge.textContent = req ? `+${req}` : n;
   badge.classList.toggle('req', !!req);
+  const meName = $('#friendMeName');
+  if (meName) {
+    const p = study.profile;
+    meName.textContent = p ? p.nickname : '내 프로필';
+    const av = $('#friendMeAv');
+    if (av) av.textContent = p ? [...p.nickname][0] || '' : '';
+  }
+  const rc = $('#friendReqCount');
+  if (rc) { rc.hidden = !req; rc.textContent = req; }
+  const tb = $('#tabFriendsBadge');
+  if (tb) { tb.hidden = !n && !req; tb.textContent = req ? `+${req}` : n; tb.classList.toggle('req', !!req); }
   const btn = $('#btnFriends');
   if (btn) btn.title = req ? `친구 신청 ${req}개` : n ? `친구 ${n}명 공부 중` : '친구';
 }
 
-export async function openFriends(tab) {
-  friendMsg = { text: '', err: false };
-  friendTab = FRIEND_TABS.includes(tab) ? tab : (study.requests.incoming.length ? 'add' : 'rank');
+
+// 친구 화면을 열었을 때: 내 정보 · 친구 목록을 받아 그림
+export async function onShowFriends() {
+  friendTab = 'rank'; friendEdit = null; friendMsg = { text: '', err: false };
+  ctx.onFriendsPage();
   renderFriends();
-  const d = $('#friendsDialog');
-  if (d && !d.open) d.showModal();
   if (!study.loaded) await loadStudy();
+  renderFriends();
   await loadFriends();
 }
 
@@ -1438,39 +1474,33 @@ const liveMinOf = r => (r.liveSince ? Math.max(0, Math.floor((Date.now() - new D
 let friendTab = 'rank';
 const FRIEND_TABS = ['rank', 'list', 'add', 'me'];
 let friendEdit = null;            // 친구 목록에서 이름을 고치는 중인 친구 코드
-function setFriendTab(tab) {
+export function setFriendTab(tab) {
   friendTab = FRIEND_TABS.includes(tab) ? tab : 'rank';
+  friendEdit = null;
   friendMsg = { text: '', err: false };
   renderFriends();
-  const body = $('#friendsBody'); if (body) body.scrollTop = 0;
+  window.scrollTo(0, 0);
+  ctx.onFriendsPage();
 }
-
-function renderFriendsNav(vis) {
-  const nav = $('#friendsNav');
-  if (!nav) return;
-  nav.hidden = !vis;
-  const req = study.requests.incoming.length;
-  for (const b of nav.querySelectorAll('button')) {
-    b.setAttribute('aria-selected', b.dataset.tab === friendTab ? 'true' : 'false');
-    const dot = b.querySelector('.f-count');
-    if (dot) { dot.hidden = !(b.dataset.tab === 'add' && req); dot.textContent = req; }
-    if (!b.dataset.bound) { b.dataset.bound = '1'; b.addEventListener('click', () => setFriendTab(b.dataset.tab)); }
-  }
-}
+export const friendsTab = () => friendTab;
 
 function renderFriends() {
   renderFriendsBtn();
-  const body = $('#friendsBody');
+  renderFriendsBody();
+}
+export const renderFriendsScreen = renderFriends;
+
+function renderFriendsBody() {
+  const body = $('#fsMain');
   if (!body) return;
   const msg = friendMsg.text ? h('p', { class: `msg f-msg${friendMsg.err ? ' err' : ' ok'}`, role: 'status' }, friendMsg.text) : null;
   const p = study.profile;
-  renderFriendsNav(!!(p && p.visible));
 
   if (!p || !p.visible) {
     const nick = h('input', { type: 'text', maxlength: 20, placeholder: '닉네임', 'aria-label': '닉네임', value: p ? p.nickname : '' });
     const go = () => friendAction(async () => {
       study.profile = await api.studyProfile(state.code, nick.value);
-      friendTab = 'add';
+      friendTab = 'add'; ctx.onFriendsPage();
       await loadFriends();
     }, p ? '다시 공개했어요' : '친구 코드를 만들었어요. 친구에게 알려 주세요');
     nick.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
@@ -1507,11 +1537,10 @@ function renderFriends() {
     const top = Math.max(1, ...rows.map(val));
     let rank = 0, prev = null;
     const ranks = rows.map((r, i) => { if (val(r) !== prev) { rank = i + 1; prev = val(r); } return rank; });
-    const rangeBtns = h('div', { class: 'segmented f-range', role: 'radiogroup', 'aria-label': '기간' },
-      [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']].map(([k, label]) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': friendRange === k ? 'true' : 'false',
-        onclick: () => { friendRange = k; try { storage.set('ddayboard.friendRange', k); } catch { /* 무시 */ } renderFriends(); },
-      }, label)));
+    const rangeBtns = h('select', {
+      class: 'goal-select f-range-select', 'aria-label': '기간',
+      onchange: e => { friendRange = e.target.value; try { storage.set('ddayboard.friendRange', friendRange); } catch { /* 무시 */ } renderFriends(); },
+    }, [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']].map(([k, label]) => h('option', { value: k, selected: friendRange === k }, label)));
     fill(body, msg,
       h('section', { class: 'set-group' },
         h('div', { class: 'f-group-head' }, h('h3', { class: 'f-h' }, '랭킹'), rangeBtns),
@@ -1633,6 +1662,9 @@ function renderFriends() {
     friendAction(async () => { study.profile = await api.studyNewCode(state.code); }, '새 코드를 만들었어요. 이전 코드로는 더 이상 신청할 수 없어요');
   });
   fill(body, msg,
+    group('닉네임', h('div', { class: 'set-card' },
+      h('div', { class: 'set-row stack' },
+        h('div', { class: 'inline-form' }, newNick, h('button', { type: 'button', class: 'btn', onclick: saveNick }, '바꾸기'))))),
     group('내 친구 코드', h('div', { class: 'set-card' },
       h('div', { class: 'set-row my-code' },
         h('b', { class: 'code' }, p.friendCode),
@@ -1649,9 +1681,6 @@ function renderFriends() {
           },
         }, copyIcon(), '복사')),
       row('코드 새로 만들기', '이전 코드는 막혀요', newCodeBtn))),
-    group('닉네임', h('div', { class: 'set-card' },
-      h('div', { class: 'set-row stack' },
-        h('div', { class: 'inline-form' }, newNick, h('button', { type: 'button', class: 'btn', onclick: saveNick }, '바꾸기'))))),
     group('공개 설정', h('div', { class: 'set-card' },
       row('친구에게 공개', '끄면 랭킹에서 내가 안 보여요',
         h('input', {
@@ -1700,7 +1729,7 @@ export function initStudy(options) {
   });
   // 친구 목록은 공부 모드일 때 1분마다 (위쪽 버튼의 "공부 중" 숫자)
   setInterval(() => {
-    if (!document.hidden && (!$('#viewStudy')?.hidden || $('#friendsDialog')?.open)) loadFriends();
+    if (!document.hidden && (!$('#viewStudy')?.hidden || !$('#viewFriends')?.hidden)) loadFriends();
   }, 60000);
   tick();
   // 다른 기기에서 시작·끝낸 타이머 받아 오기: 처음, 창으로 돌아올 때, 보는 동안 20초마다
