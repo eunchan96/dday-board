@@ -62,7 +62,7 @@ function applyTheme() {
   const pick = { light: '#FFFFFF', dark: '#10141F' };
   metas.forEach((m, i) => m.setAttribute('content', pick[t] || (i === 0 ? pick.light : pick.dark)));
   $('meta[name="color-scheme"]')?.setAttribute('content', pick[t] ? t : 'light dark');
-  $$('#themePicker button').forEach(b => b.setAttribute('aria-checked', b.dataset.theme === t ? 'true' : 'false'));
+  const tp = $('#themePicker'); if (tp) tp.value = t === 'light' || t === 'dark' ? t : 'system';
 }
 
 /* ───── 분류 (학기 · 기간 · 넓은 의미의 과목) ───── */
@@ -1915,7 +1915,7 @@ function bind() {
     $('#btnShowCode').textContent = codeShown ? '숨기기' : '보기';
   });
   $('#btnCopyCode').addEventListener('click', () => copyText(state.code, $('#codeText'), $('#copyMsg'), $('#btnCopyCode')));
-  $$('#themePicker button').forEach(b => b.addEventListener('click', () => setPref('theme', b.dataset.theme)));
+  $('#themePicker').addEventListener('change', e => setPref('theme', e.target.value));
 
   $('#btnFeedSave').addEventListener('click', async () => {
     const url = $('#feedUrl').value.trim(), msg = $('#feedMsg');

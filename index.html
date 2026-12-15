@@ -359,11 +359,11 @@
         <div class="set-card">
           <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1 1M14.3 14.3l1 1M4.7 15.3l1-1M14.3 5.7l1-1"/></svg></span>
             <div class="set-text"><b>화면</b><span class="set-sub">자동 = 기기 설정</span></div>
-            <div class="segmented" id="themePicker" role="radiogroup" aria-label="테마">
-              <button role="radio" data-theme="system">자동</button>
-              <button role="radio" data-theme="light">밝게</button>
-              <button role="radio" data-theme="dark">어둡게</button>
-            </div>
+            <select id="themePicker" class="scope-select" aria-label="화면 모드">
+              <option value="system">자동</option>
+              <option value="light">밝게</option>
+              <option value="dark">어둡게</option>
+            </select>
           </div>
           <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 9V7a4.5 4.5 0 0 1 9 0v2M4.5 9h11v7.5h-11z"/></svg></span>
             <div class="set-text"><b>보드 코드 <button type="button" class="info-btn" aria-controls="infoCode" aria-expanded="false" aria-label="보드 코드 설명" title="설명">i</button></b><input type="text" id="codeText" class="code-plain" readonly aria-label="보드 코드"></div>
