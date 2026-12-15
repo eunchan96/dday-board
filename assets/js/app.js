@@ -1029,7 +1029,14 @@ async function makeCalendarKey() {
 
 /* ───── 폰 위젯 ───── */
 // 위젯 주소는 열쇠 원본을 저장하지 않아서(해시만) 만든 직후에만 보여 준다. 이 기기에는 복사용으로 기억
-let widgetExists = false, widgetArmed = false;
+let widgetExists = false, widgetArmed = false, embedKey = null, embedView = '';
+function paintEmbed() {
+  const ok = !!embedKey;
+  $('#embedUrl').hidden = !ok; $('#embedViewRow').hidden = !ok; $('#btnEmbedCopy').disabled = !ok;
+  $('#embedSub').hidden = ok;
+  $('#embedUrl').value = ok ? new URL(`embed?key=${encodeURIComponent(embedKey)}${embedView ? `&view=${embedView}` : ''}`, location.href).href : '';
+  $$('#embedView button').forEach(b => b.setAttribute('aria-checked', b.dataset.view === embedView ? 'true' : 'false'));
+}
 const WIDGET_LOCAL = 'ddayboard.widgetUrl';
 async function loadWidget() {
   $('#widgetMsg').textContent = ''; widgetArmed = false;
@@ -1038,14 +1045,14 @@ async function loadWidget() {
   $('#widgetBox').hidden = !saved;
   if (saved) $('#widgetUrl').value = saved;
   for (const b of $('#iosCopy').querySelectorAll('button')) b.disabled = !saved;
-  // 노션 임베드 주소: 위젯 열쇠를 그대로 쓰는 읽기 전용 화면
-  const key = saved && new URL(saved).searchParams.get('k');
-  $('#embedBox').hidden = !key;
-  if (key) $('#embedUrl').value = new URL(`embed?key=${encodeURIComponent(key)}`, location.href).href;
+  // 노션 임베드 주소: 위젯 열쇠를 그대로 쓰는 읽기 전용 화면 (보여 줄 것은 칩으로 고름)
+  embedKey = saved ? new URL(saved).searchParams.get('k') : null;
+  paintEmbed();
   $('#widgetSub').textContent = widgetExists
     ? (saved ? '폰에서 이 주소를 쓰면 돼요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
     : '오늘 공부 · 타이머 · 일정 · 캘린더 위젯';
   $('#btnWidgetKey').textContent = widgetExists ? '새로 만들기' : '주소 만들기';
+  $('#btnWidgetKey').classList.toggle('ghost', widgetExists);
   // 노션 타이머 주소: 켜고 끌 수 있는 별도 열쇠 (위젯 열쇠와 따로)
   try { timerExists = !!(await api.timerKeyStatus(state.code)); } catch { timerExists = false; }
   timerArmed = false;
@@ -1056,6 +1063,7 @@ async function loadWidget() {
     ? (tsaved ? '노션 타이머 블록에 이 주소를 붙여 넣어요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
     : '노션에서 공부 타이머를 켜고 꺼요';
   $('#btnTimerKey').textContent = timerExists ? '새로 만들기' : '주소 만들기';
+  $('#btnTimerKey').classList.toggle('ghost', timerExists);
 }
 let timerExists = false, timerArmed = false;
 const TIMER_LOCAL = 'ddayboard.timerEmbedUrl';
@@ -1788,6 +1796,7 @@ function bind() {
   $('#btnCalCopy').addEventListener('click', () => copyText($('#calUrl').value, $('#calUrl'), $('#calMsg'), $('#btnCalCopy')));
   $('#btnWidgetKey').addEventListener('click', makeWidgetKey);
   $('#btnTimerKey').addEventListener('click', makeTimerKey);
+  $$('#embedView button').forEach(b => b.addEventListener('click', () => { embedView = b.dataset.view; paintEmbed(); }));
   $('#btnTimerCopy').addEventListener('click', () => copyText($('#timerUrl').value, $('#timerUrl'), $('#widgetMsg'), $('#btnTimerCopy')));
   $('#btnEmbedCopy').addEventListener('click', () => copyText($('#embedUrl').value, $('#embedUrl'), $('#widgetMsg'), $('#btnEmbedCopy')));
   $('#btnWidgetCopy').addEventListener('click', () => copyText($('#widgetUrl').value, $('#widgetUrl'), $('#widgetMsg'), $('#btnWidgetCopy')));

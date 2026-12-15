@@ -141,14 +141,12 @@
 
   <footer class="statusbar">
     <span class="status" id="status" role="status"></span>
-    <span class="status-end">
-      <button class="btn sm ghost feedback-btn" id="btnFeedback" type="button" title="의견 · 불편한 점 보내기">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>피드백
-      </button>
-      <button class="btn icon ghost sync-btn" id="btnSync" title="새로 불러오기 (스마트캠퍼스 포함)" aria-label="새로 불러오기">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
-      </button>
-    </span>
+    <button class="btn icon ghost sync-btn" id="btnSync" title="새로 불러오기 (스마트캠퍼스 포함)" aria-label="새로 불러오기">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
+    </button>
+    <button class="btn sm ghost feedback-btn" id="btnFeedback" type="button" title="의견 · 불편한 점 보내기">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>피드백
+    </button>
   </footer>
 </div>
 
@@ -377,31 +375,18 @@
     </section>
 
     <section class="set-group" data-tab="widget">
-      <h3>폰 홈 화면 위젯</h3>
+      <h3>위젯</h3>
+      <div class="sec-head"><h4>폰 홈 화면</h4></div>
       <div class="set-card">
         <div class="set-row">
-          <div class="set-text"><b>위젯 주소 <button type="button" class="info-btn" aria-controls="infoWidget" aria-expanded="false" aria-label="위젯 주소 설명" title="설명">i</button></b><span class="set-sub" id="widgetSub">위젯 4가지를 각각 넣어요</span></div>
+          <div class="set-text"><b>위젯 주소 <button type="button" class="info-btn" aria-controls="infoWidget" aria-expanded="false" aria-label="위젯 주소 설명" title="설명">i</button></b><span class="set-sub" id="widgetSub">오늘 공부 · 타이머 · 일정 · 캘린더 위젯</span></div>
           <button class="btn sm" id="btnWidgetKey">주소 만들기</button>
         </div>
         <p class="info-text in-card" id="infoWidget" hidden>이 주소를 아는 사람은 일정과 공부 시간을 볼 수 있어요. 새로 만들면 이전 주소는 막혀요.</p>
         <div class="set-row" id="widgetBox" hidden>
           <div class="set-text"><b>주소</b><input type="text" id="widgetUrl" class="url-plain" readonly aria-label="위젯 주소"></div>
-          <button class="btn sm" id="btnWidgetCopy">복사</button>
+          <button class="btn sm primary" id="btnWidgetCopy">복사</button>
         </div>
-        <div class="set-row" id="embedBox" hidden>
-          <div class="set-text"><b>노션 임베드 주소</b><span class="set-sub">노션에서 /embed로 붙여 넣어요 · 끝에 &amp;view=calendar는 캘린더 · &amp;view=record는 오늘 공부 타임라인 · &amp;theme=dark는 어둡게 고정</span><input type="text" id="embedUrl" class="url-plain" readonly aria-label="노션 임베드 주소"></div>
-          <button class="btn sm" id="btnEmbedCopy">복사</button>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><b>노션 타이머 주소 <button type="button" class="info-btn" aria-controls="infoTimer" aria-expanded="false" aria-label="타이머 주소 설명" title="설명">i</button></b><span class="set-sub" id="timerSub">노션에서 공부 타이머를 켜고 꺼요</span></div>
-          <button class="btn sm" id="btnTimerKey">주소 만들기</button>
-        </div>
-        <p class="info-text in-card" id="infoTimer" hidden>위 주소들과 달리 이 주소를 아는 사람은 타이머를 켜고 끄고 공부 기록을 남길 수 있어요. 노션 페이지를 다른 사람과 공유할 때 조심하세요. 새로 만들면 이전 주소는 막혀요.</p>
-        <div class="set-row" id="timerBox" hidden>
-          <div class="set-text"><b>타이머 주소</b><input type="text" id="timerUrl" class="url-plain" readonly aria-label="노션 타이머 주소"></div>
-          <button class="btn sm" id="btnTimerCopy">복사</button>
-        </div>
-        <p class="msg pad" id="widgetMsg" role="status"></p>
         <details class="set-more" id="iosMore">
           <summary><span class="sum-text"><b>아이폰</b><span class="set-sub">무료 앱 Scriptable로 넣어요</span></span></summary>
           <div class="set-row stack">
@@ -444,7 +429,34 @@
           </div>
         </details>
       </div>
+
+      <div class="sec-head"><h4>노션</h4></div>
+      <div class="set-card">
+        <div class="set-row">
+          <div class="set-text"><b>임베드 주소</b><span class="set-sub" id="embedSub">위 위젯 주소를 먼저 만들어요</span><input type="text" id="embedUrl" class="url-plain" readonly aria-label="노션 임베드 주소" hidden></div>
+          <button class="btn sm primary" id="btnEmbedCopy" disabled>복사</button>
+        </div>
+        <div class="set-row" id="embedViewRow" hidden>
+          <div class="set-text"><b>보여 줄 것</b></div>
+          <div class="segmented" id="embedView" role="radiogroup" aria-label="임베드 화면">
+            <button type="button" role="radio" data-view="">일정</button>
+            <button type="button" role="radio" data-view="calendar">캘린더</button>
+            <button type="button" role="radio" data-view="record">공부 기록</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><b>타이머 주소 <button type="button" class="info-btn" aria-controls="infoTimer" aria-expanded="false" aria-label="타이머 주소 설명" title="설명">i</button></b><span class="set-sub" id="timerSub">노션에서 공부 타이머를 켜고 꺼요</span></div>
+          <button class="btn sm" id="btnTimerKey">주소 만들기</button>
+        </div>
+        <p class="info-text in-card" id="infoTimer" hidden>위 주소들과 달리 이 주소를 아는 사람은 타이머를 켜고 끄고 공부 기록을 남길 수 있어요. 노션 페이지를 다른 사람과 공유할 때 조심하세요. 새로 만들면 이전 주소는 막혀요.</p>
+        <div class="set-row" id="timerBox" hidden>
+          <div class="set-text"><b>주소</b><input type="text" id="timerUrl" class="url-plain" readonly aria-label="노션 타이머 주소"></div>
+          <button class="btn sm primary" id="btnTimerCopy">복사</button>
+        </div>
+      </div>
+      <p class="msg pad" id="widgetMsg" role="status"></p>
     </section>
+
     <section class="set-group" data-tab="cal">
       <h3>내 캘린더로 보내기</h3>
       <div class="set-card">
@@ -510,11 +522,6 @@
           <div class="set-text"><b>연결 해제</b><span class="set-sub">서버의 과제는 그대로 남아요</span></div>
           <button class="btn sm danger ghost" id="btnDisconnect">해제</button>
         </div>
-      </div>
-    </section>
-
-    <section class="set-group" data-tab="device">
-      <div class="set-card">
         <details class="set-more" id="backupMore">
           <summary><span class="sum-text"><b>백업</b><span class="set-sub">예전 위젯 백업 옮기기 · 복사</span></span></summary>
           <div class="set-row stack">
@@ -597,7 +604,6 @@
     </div>
     <textarea id="feedbackText" rows="5" maxlength="2000" placeholder="쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요" aria-label="내용"></textarea>
     <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 연락처 (선택)" aria-label="연락처 (선택)">
-    <p class="help fine">보드 코드는 보내지지 않아요. 보낸 글은 개발자만 볼 수 있어요.</p>
     <p class="msg" id="feedbackMsg" role="status"></p>
   </form>
   <footer class="panel-foot"><button class="btn primary" id="feedbackSend" type="submit" form="feedbackForm">보내기</button></footer>

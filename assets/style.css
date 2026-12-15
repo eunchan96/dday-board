@@ -664,8 +664,8 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .set-row[hidden] { display: none; }
 .set-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .set-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.set-text b { font-size: 14.5px; font-weight: 700; }
-.set-sub { font-size: 12.5px; color: var(--pencil); line-height: 1.45; }
+.set-text b { font-size: 14px; font-weight: 700; }
+.set-sub { font-size: 13px; color: var(--pencil); line-height: 1.45; }
 .set-sub.ok { color: var(--green); font-weight: 600; }
 .set-sub.err { color: var(--red); font-weight: 600; }
 .set-actions { display: flex; gap: 6px; flex-shrink: 0; }
@@ -676,7 +676,7 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .set-row .help.fine { margin: 0; }
 .row-actions.start { justify-content: flex-start; }
 .set-more > summary, .set-more-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-.set-more > summary { padding: 11px 14px; font-size: 13.5px; font-weight: 650; color: var(--pencil); }
+.set-more > summary { padding: 12px 14px; font-size: 14px; font-weight: 650; color: var(--pencil); }
 .set-more > summary::-webkit-details-marker, .set-more-group > summary::-webkit-details-marker { display: none; }
 .set-more > summary::before, .set-more-group > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform 120ms; }
 .set-more[open] > summary::before, .set-more-group[open] > summary::before { transform: rotate(45deg); }
@@ -1411,7 +1411,7 @@ svg.filled { fill: currentColor; stroke: none; }
 .more[open] > summary { margin-bottom: 8px; }
 /* 카드 안 펼치기: 줄 전체가 버튼, 꺾쇠는 오른쪽 끝 */
 #settings .set-more > summary, #settings .set-more-group > summary {
-  justify-content: space-between; padding: 14px 18px; margin: 0;
+  justify-content: space-between; padding: 12px 14px; margin: 0;
   font-size: 14px; font-weight: 650; color: var(--ink);
 }
 #settings .set-more > summary:hover, #settings .set-more-group > summary:hover { background: var(--sheet-2); }
@@ -1437,7 +1437,7 @@ svg.filled { fill: currentColor; stroke: none; }
 .cr-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
 .cr-name {
   all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
-  padding: 14px 18px; font-weight: 650; font-size: 14px; cursor: pointer;
+  padding: 12px 14px; font-weight: 650; font-size: 14px; cursor: pointer;
 }
 .cr-name:hover { background: var(--sheet-2); }
 .cr-name:focus-visible { outline: 2px solid var(--pen); outline-offset: -2px; }
@@ -1450,7 +1450,7 @@ svg.filled { fill: currentColor; stroke: none; }
 }
 .color-row.open .cr-name::after { transform: rotate(180deg); }
 .cr-dot { flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
-.swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 16px 42px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px 38px; }
 .swatch {
   width: 26px; height: 26px; padding: 0; border-radius: 50%; cursor: pointer;
   border: 3px solid var(--sheet); background: var(--s); box-shadow: 0 0 0 1px color-mix(in srgb, var(--s) 45%, transparent);
@@ -1458,7 +1458,7 @@ svg.filled { fill: currentColor; stroke: none; }
 }
 .swatch:hover { transform: scale(1.1); }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--ink); }
-@media (max-width: 640px) { .swatches { padding-left: 18px; } }
+@media (max-width: 640px) { .swatches { padding-left: 14px; } }
 
 /* ═════ 공지: 과목 색 막대 ═════ */
 .notice { padding: 14px 4px 14px 16px; box-shadow: inset 3px 0 0 var(--c); }
@@ -2028,7 +2028,7 @@ html:has(dialog[open]) { overflow: hidden; }
 dialog .settings-body, dialog .panel-body { overscroll-behavior: contain; }
 
 /* 이 기기: 백업 · 단축키 접기 */
-#backupMore > summary, #keysMore > summary { padding: 13px 14px; font-size: 14px; font-weight: 700; color: var(--ink); }
+#backupMore > summary, #keysMore > summary { font-size: 14px; font-weight: 700; color: var(--ink); }
 .set-card > details:first-child { border-top: 0; }
 
 /* 캘린더 머리줄: 가운데 ‹ 연월 ›, 오른쪽 끝 오늘 */
@@ -2436,8 +2436,14 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .submission .sub-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* 하단 오른쪽: 피드백 · 새로고침 */
-.status-end { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.feedback-btn { margin-left: auto; }   /* 상태 · 새로고침은 왼쪽 그대로, 피드백만 오른쪽 */
 .feedback-btn { gap: 6px; height: 32px; padding: 0 10px; font-size: 13px; }
 .feedback-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #feedbackForm { gap: 12px; }
 #feedbackForm textarea { resize: vertical; min-height: 110px; }
+
+/* 설정 글자 크기: 제목 14 · 설명 13 · 작은 글 12 세 단계 */
+#settings .help, #settings .info-text, #settings .msg { font-size: 13px; line-height: 1.5; }
+#settings .help.fine { font-size: 12px; }
+#embedView { flex-shrink: 0; }
+.url-plain[hidden], .set-sub[hidden] { display: none; }
