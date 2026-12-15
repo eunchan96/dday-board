@@ -2896,13 +2896,3 @@ body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar {
 @media (max-width: 640px) {
   body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar { margin: 0; padding-left: 0; padding-right: 0; }
 }
-
-/* ═════ 넓은 화면(웹) ═════ */
-/* 친구 · 설정: 상단바와 본문이 같은 폭에서 정렬되게 */
-body[data-screen] .app { max-width: 880px; }
-.screen { max-width: none; }
-/* 설정 첫 화면: 상자 6개를 3열 두 줄로 */
-@media (min-width: 900px) {
-  .set-home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .set-tile { min-height: 132px; }
-}
