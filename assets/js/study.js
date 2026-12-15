@@ -718,7 +718,6 @@ export function render() {
 function renderTimer() {
   const idle = timer.phase === 'idle';
   el.timerCard.style.setProperty('--c', timer.phase === 'rest' ? 'var(--green)' : subjectColor(timer.subject));
-  el.todayRoot.style.setProperty('--c', timer.phase === 'rest' ? 'var(--green)' : subjectColor(timer.subject));
   el.timerCard.dataset.phase = timer.phase;
   el.timerCard.classList.toggle('paused', !idle && !timer.running);
 
@@ -1441,6 +1440,13 @@ function renderFriendsBtn() {
   badge.hidden = !n && !req;
   badge.textContent = req ? `+${req}` : n;
   badge.classList.toggle('req', !!req);
+  const meName = $('#friendMeName');
+  if (meName) {
+    const p = study.profile;
+    meName.textContent = p ? p.nickname : '내 프로필';
+    const av = $('#friendMeAv');
+    if (av) av.textContent = p ? [...p.nickname][0] || '' : '';
+  }
   const rc = $('#friendReqCount');
   if (rc) { rc.hidden = !req; rc.textContent = req; }
   const tb = $('#tabFriendsBadge');
@@ -1561,11 +1567,10 @@ function renderFriendsBody() {
     const top = Math.max(1, ...rows.map(val));
     let rank = 0, prev = null;
     const ranks = rows.map((r, i) => { if (val(r) !== prev) { rank = i + 1; prev = val(r); } return rank; });
-    const rangeBtns = h('div', { class: 'segmented f-range', role: 'radiogroup', 'aria-label': '기간' },
-      [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']].map(([k, label]) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': friendRange === k ? 'true' : 'false',
-        onclick: () => { friendRange = k; try { storage.set('ddayboard.friendRange', k); } catch { /* 무시 */ } renderFriends(); },
-      }, label)));
+    const rangeBtns = h('select', {
+      class: 'goal-select f-range-select', 'aria-label': '기간',
+      onchange: e => { friendRange = e.target.value; try { storage.set('ddayboard.friendRange', friendRange); } catch { /* 무시 */ } renderFriends(); },
+    }, [['today', '오늘'], ['week', '이번 주'], ['month', '이번 달']].map(([k, label]) => h('option', { value: k, selected: friendRange === k }, label)));
     fill(body, msg,
       h('section', { class: 'set-group' },
         h('div', { class: 'f-group-head' }, h('h3', { class: 'f-h' }, '랭킹'), rangeBtns),

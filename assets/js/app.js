@@ -77,6 +77,7 @@ function renderSemester() {
   const sub = v === 'current' ? scopeSub('current') : '';
   fill(btn.querySelector('.scope-label'), h('b', null, scopeLabel(v)), sub && sub !== '모든 일정' ? h('small', null, sub) : null);
   btn.title = scopeSub(v);
+  const tt = $('#topTitleText'); if (tt) tt.textContent = scopeLabel(v);
   btn.setAttribute('aria-expanded', scopeOpen ? 'true' : 'false');
   const pop = $('#scopePop');
   pop.hidden = !scopeOpen;
@@ -776,7 +777,7 @@ function renderView() {
   if (screen) document.body.dataset.screen = screen; else delete document.body.dataset.screen;
   $('#viewFriends').hidden = screen !== 'friends';
   $('#settings').hidden = screen !== 'settings';
-  const here = screen || (isStudying() ? 'study' : 'plan');
+  const here = screen || (isStudying() ? 'study' : state.prefs.view);
   $$('#tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.go === here ? 'page' : 'false'));
   if (screen) {
     document.body.classList.remove('study-mode', 'search-open');
@@ -1595,7 +1596,9 @@ function paintSettingsPage() {
 function openSettingsPage(page) { ui.settingsPage = normalizePage(page); paintSettingsPage(); }
 function renderScreenBar() {
   const f = ui.screen === 'friends';
-  $('#screenTitle').textContent = f ? '친구' : (ui.settingsPage ? SETTINGS_PAGES[ui.settingsPage] : '설정');
+  $('#screenTitle').textContent = ui.settingsPage ? SETTINGS_PAGES[ui.settingsPage] : '설정';
+  $('#screenTitle').hidden = f;
+  $('#btnFriendMe').hidden = !f;
   $('#screenActions').hidden = !f;
   $('#screenBack').hidden = f || !ui.settingsPage;
 }
@@ -1809,10 +1812,12 @@ function bind() {
   $$('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $$('#modeBtn .ms-opt').forEach(o => o.addEventListener('click', () => { if ((o.dataset.m === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }));
   $('#btnFriends').addEventListener('click', () => setView('friends'));
+  $('#topTitle').addEventListener('click', () => $('#fltSlot .flt-btn')?.click());
   // 폰 아래 탭바: 일정 · 공부는 위쪽 탭과 같은 동작
   $$('#tabbar button').forEach(b => b.addEventListener('click', () => {
     const go = b.dataset.go;
-    if (go === 'plan' || go === 'study') { if ((go === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }
+    if (go === 'list' || go === 'calendar') setView(go);
+    else if (go === 'study') { if (!(isStudying() && !ui.screen)) setView(studyTab()); }
     else if (go === 'friends') setView('friends');
     else openSettings();
   }));
