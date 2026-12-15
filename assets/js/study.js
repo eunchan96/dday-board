@@ -660,27 +660,24 @@ function build(root) {
 }
 
 // ▶ · ❚❚ · ■ 는 상단바(친구 버튼 왼쪽)에. 오늘 · 기록 어느 탭에서든 쓸 수 있게
-// 폰: 오른쪽 아래에 떠 있는 타이머. 쉬는 중이면 ▶ 하나, 돌고 있으면 [시간][■]
+// 폰: 오른쪽 아래에 떠 있는 타이머. 공부 중(또는 집중 뒤의 휴식 시간)에만 [시간][■]으로 보이고, 타이머가 꺼져 있으면 띄우지 않음
 function renderTimerFab() {
   const fab = $('#timerFab');
   if (!fab) return;
-  const idle = timer.phase === 'idle';
+  if (timer.phase === 'idle') { fab.hidden = true; fab.replaceChildren(); return; }
   const rest = timer.phase === 'rest';
   fab.hidden = false;
-  fab.className = `timer-fab ${idle ? 'idle' : rest ? 'rest' : 'on'}`;
+  fab.className = `timer-fab ${rest ? 'rest' : 'on'}`;
   fab.style.setProperty('--c', rest ? 'var(--green)' : subjectColor(timer.subject));
-  const go = h('button', {
-    type: 'button', class: 'fab-go',
-    title: idle ? '타이머 시작' : rest ? '쉬는 시간 끝' : '끝내기',
-    'aria-label': idle ? '타이머 시작' : rest ? '쉬는 시간 끝내기' : '끝내고 기록',
-    onclick: idle ? startByUser : rest ? toIdle : stop,
-  }, idle ? playIcon() : stopIcon());
-  if (idle) { fab.replaceChildren(go); return; }
   const t = timerSummary();
   fab.replaceChildren(
     h('button', { type: 'button', class: 'fab-time', title: '공부 화면으로', 'aria-label': '공부 화면으로', dataset: { fab: 'open' } },
       h('i'), h('span', { id: 'fabTime' }, t ? t.text : '')),
-    go);
+    h('button', {
+      type: 'button', class: 'fab-go',
+      title: rest ? '쉬는 시간 끝' : '끝내기', 'aria-label': rest ? '쉬는 시간 끝내기' : '끝내고 기록',
+      onclick: rest ? toIdle : stop,
+    }, stopIcon()));
 }
 
 function renderTopTimer() {
