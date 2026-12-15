@@ -1003,7 +1003,7 @@ let calExists = false, calArmed = false;
 async function loadCalendar() {
   $('#calBox').hidden = true; $('#calMsg').textContent = ''; calArmed = false;
   try { calExists = !!(await api.calendarStatus(state.code)); } catch { calExists = false; }
-  $('#calSub').textContent = calExists ? '만든 주소가 있어요 · 잃어버렸으면 새로 만들기' : '구글 · 아이폰 캘린더에 과제와 시험이 떠요';
+  $('#calSub').textContent = calExists ? '만든 주소가 있어요' : '구글 · 아이폰 캘린더에 보내요';
   $('#btnCalKey').textContent = calExists ? '새로 만들기' : '주소 만들기';
 }
 async function makeCalendarKey() {
@@ -1048,28 +1048,26 @@ async function loadWidget() {
   // 노션 임베드 주소: 위젯 열쇠를 그대로 쓰는 읽기 전용 화면 (보여 줄 것은 칩으로 고름)
   embedKey = saved ? new URL(saved).searchParams.get('k') : null;
   paintEmbed();
-  $('#widgetSub').textContent = widgetExists
-    ? (saved ? '폰에서 이 주소를 쓰면 돼요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
-    : '오늘 공부 · 타이머 · 일정 · 캘린더 위젯';
+  $('#widgetSub').hidden = !!saved;
+  $('#widgetSub').textContent = widgetExists ? '이 기기에는 주소가 없어요' : '폰 홈 화면에 넣어요';
   $('#btnWidgetKey').textContent = widgetExists ? '새로 만들기' : '주소 만들기';
-  $('#btnWidgetKey').classList.toggle('ghost', widgetExists);
+  $('#btnWidgetKey').classList.remove('danger');
   // 노션 타이머 주소: 켜고 끌 수 있는 별도 열쇠 (위젯 열쇠와 따로)
   try { timerExists = !!(await api.timerKeyStatus(state.code)); } catch { timerExists = false; }
   timerArmed = false;
   const tsaved = timerExists ? storage.get(TIMER_LOCAL) : null;
   $('#timerBox').hidden = !tsaved;
   if (tsaved) $('#timerUrl').value = tsaved;
-  $('#timerSub').textContent = timerExists
-    ? (tsaved ? '노션 타이머 블록에 이 주소를 붙여 넣어요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
-    : '노션에서 공부 타이머를 켜고 꺼요';
+  $('#timerSub').hidden = !!tsaved;
+  $('#timerSub').textContent = timerExists ? '이 기기에는 주소가 없어요' : '노션에서 타이머를 켜고 꺼요';
   $('#btnTimerKey').textContent = timerExists ? '새로 만들기' : '주소 만들기';
-  $('#btnTimerKey').classList.toggle('ghost', timerExists);
+  $('#btnTimerKey').classList.remove('danger');
 }
 let timerExists = false, timerArmed = false;
 const TIMER_LOCAL = 'ddayboard.timerEmbedUrl';
 async function makeTimerKey() {
   const btn = $('#btnTimerKey'), msg = $('#widgetMsg');
-  if (timerExists && !timerArmed) { timerArmed = true; btn.textContent = '한 번 더 누르면 이전 주소는 막혀요'; return; }
+  if (timerExists && !timerArmed) { timerArmed = true; btn.textContent = '다시 눌러 확인'; btn.classList.add('danger'); return; }
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const key = await api.timerKey(state.code);
@@ -1081,7 +1079,7 @@ async function makeTimerKey() {
 }
 async function makeWidgetKey() {
   const btn = $('#btnWidgetKey'), msg = $('#widgetMsg');
-  if (widgetExists && !widgetArmed) { widgetArmed = true; btn.textContent = '한 번 더 누르면 이전 주소는 막혀요'; return; }
+  if (widgetExists && !widgetArmed) { widgetArmed = true; btn.textContent = '다시 눌러 확인'; btn.classList.add('danger'); return; }
   btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
   try {
     const url = `${WIDGET_URL}?k=${await api.widgetKey(state.code)}`;
@@ -1521,7 +1519,8 @@ const mask = c => `${c.slice(0, 5)}-•••••-•••••-${c.slice(-5
 
 // 설정은 탭으로 나눠 한 번에 한 묶음만
 function setSettingsTab(tab) {
-  if (!['lms', 'push', 'cal', 'widget', 'colors', 'device'].includes(tab)) tab = 'colors';
+  tab = { cal: 'push', widget: 'device' }[tab] || tab;     // 예전 이름 (내 캘린더 · 위젯은 알림 · 이 기기 안으로 들어감)
+  if (!['lms', 'push', 'colors', 'device'].includes(tab)) tab = 'colors';
   if (tab === 'colors') renderColors();
   $$('#setNav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
   $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== tab; });

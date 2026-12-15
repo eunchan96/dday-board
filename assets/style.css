@@ -2447,3 +2447,9 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 #settings .help.fine { font-size: 12px; }
 #embedView { flex-shrink: 0; }
 .url-plain[hidden], .set-sub[hidden] { display: none; }
+
+/* 설정 줄: 제목은 줄바꿈하지 않고, 설명이 길면 설명만 줄바꿈 */
+#settings .set-text b { white-space: nowrap; }
+#settings .set-row .set-text { flex: 1; }
+#settings .set-row > .btn, #settings .set-actions { flex-shrink: 0; }
+#settings textarea#importText { min-height: 72px; resize: vertical; }
