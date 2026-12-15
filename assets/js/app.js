@@ -772,7 +772,8 @@ function renderView() {
   const view = state.prefs.view;
   // 친구 · 설정은 일정 · 공부와 따로 한 화면
   const screen = ui.screen;
-  document.body.dataset.screen = screen || '';
+  // 값이 빈 data-screen도 CSS의 body[data-screen]에 걸리므로, 화면이 아닐 때는 속성 자체를 지움
+  if (screen) document.body.dataset.screen = screen; else delete document.body.dataset.screen;
   $('#viewFriends').hidden = screen !== 'friends';
   $('#settings').hidden = screen !== 'settings';
   const here = screen || (isStudying() ? 'study' : 'plan');
