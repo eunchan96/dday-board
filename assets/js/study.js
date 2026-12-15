@@ -902,14 +902,14 @@ function renderPlans() {
 function renderDay() {
   const sec = todaySeconds();
   const goalSel = h('select', {
-    class: 'goal-select', 'aria-label': '하루 목표',
+    class: 'goal-select', 'aria-label': '하루 목표', dataset: { prefix: '목표 ' },
     onchange: async e => {
       const v = Number(e.target.value);
       study.goal = v; render();
       try { await api.studyGoal(state.code, v); } catch (err) { ctx.toast(errText(err)); }
     },
   }, [...new Set([...GOALS, study.goal])].sort((a, b) => a - b)
-    .map(m => h('option', { value: m, selected: m === study.goal }, `목표 ${fmtSpent(m * 60)}`)));
+    .map(m => h('option', { value: m, selected: m === study.goal }, fmtSpent(m * 60))));
   fill(el.dayHead,
     h('div', { class: 'today-head' }, h('p', { class: 'today-total', id: 'todayTotal' }, fmtSpent(sec)), goalSel),
     h('div', { class: 'goal-bar' }, h('i', { id: 'todayGoalBar', style: { width: `${Math.min(100, sec / (study.goal * 60) * 100)}%` } })),

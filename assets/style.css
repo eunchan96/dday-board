@@ -2884,3 +2884,15 @@ html { scrollbar-gutter: stable; }
 }
 .info-btn svg, #settings .set-text b .info-btn svg { width: 16px; height: 16px; }
 .sec-head .info-btn { margin-left: 0; vertical-align: middle; }
+
+
+/* ═════ 친구 · 설정 상단바: 음수 여백 대신 그림자로 화면 끝까지 (양옆이 잘리던 문제) ═════ */
+body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar {
+  margin: 0; padding-left: 0; padding-right: 0; border-bottom: 0;
+  background: var(--sheet);
+  box-shadow: 0 0 0 100vmax var(--sheet);
+  clip-path: inset(0 -100vmax);
+}
+@media (max-width: 640px) {
+  body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar { margin: 0; padding-left: 0; padding-right: 0; }
+}

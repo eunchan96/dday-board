@@ -1,5 +1,5 @@
 # 안드로이드 홈 화면 위젯 앱(APK)을 빌드해서 GitHub Releases의 "android-widget"에 올린다.
-# 받는 주소: https://github.com/eunchan96/dday-board/releases/download/android-widget/S-DAY-widget.apk
+# 받는 주소: https://github.com/eunchan96/sday-board/releases/download/android-widget/S-DAY-widget.apk
 #
 # 서명: 저장소 Secrets에 WIDGET_KEYSTORE_B64 · WIDGET_KEYSTORE_PASSWORD · WIDGET_KEY_ALIAS · WIDGET_KEY_PASSWORD가 있으면
 #       그 키로 (업데이트를 지우지 않고 바로 설치 가능), 없으면 빌드할 때마다 새 디버그 키 (업데이트할 때 지우고 다시 설치)
