@@ -1046,6 +1046,30 @@ async function loadWidget() {
     ? (saved ? '폰에서 이 주소를 쓰면 돼요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
     : '오늘 공부 · 타이머 · 일정 · 캘린더 위젯';
   $('#btnWidgetKey').textContent = widgetExists ? '새로 만들기' : '주소 만들기';
+  // 노션 타이머 주소: 켜고 끌 수 있는 별도 열쇠 (위젯 열쇠와 따로)
+  try { timerExists = !!(await api.timerKeyStatus(state.code)); } catch { timerExists = false; }
+  timerArmed = false;
+  const tsaved = timerExists ? storage.get(TIMER_LOCAL) : null;
+  $('#timerBox').hidden = !tsaved;
+  if (tsaved) $('#timerUrl').value = tsaved;
+  $('#timerSub').textContent = timerExists
+    ? (tsaved ? '노션 타이머 블록에 이 주소를 붙여 넣어요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
+    : '노션에서 공부 타이머를 켜고 꺼요';
+  $('#btnTimerKey').textContent = timerExists ? '새로 만들기' : '주소 만들기';
+}
+let timerExists = false, timerArmed = false;
+const TIMER_LOCAL = 'ddayboard.timerEmbedUrl';
+async function makeTimerKey() {
+  const btn = $('#btnTimerKey'), msg = $('#widgetMsg');
+  if (timerExists && !timerArmed) { timerArmed = true; btn.textContent = '한 번 더 누르면 이전 주소는 막혀요'; return; }
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
+  try {
+    const key = await api.timerKey(state.code);
+    storage.set(TIMER_LOCAL, new URL(`embed?view=timer&key=${encodeURIComponent(key)}`, location.href).href);
+    await loadWidget();
+    msg.className = 'msg ok'; msg.textContent = '타이머 주소를 만들었어요';
+  } catch (e) { msg.className = 'msg err'; msg.textContent = errText(e); }
+  finally { btn.disabled = false; }
 }
 async function makeWidgetKey() {
   const btn = $('#btnWidgetKey'), msg = $('#widgetMsg');
@@ -1743,6 +1767,8 @@ function bind() {
   $('#btnCalKey').addEventListener('click', makeCalendarKey);
   $('#btnCalCopy').addEventListener('click', () => copyText($('#calUrl').value, $('#calUrl'), $('#calMsg'), $('#btnCalCopy')));
   $('#btnWidgetKey').addEventListener('click', makeWidgetKey);
+  $('#btnTimerKey').addEventListener('click', makeTimerKey);
+  $('#btnTimerCopy').addEventListener('click', () => copyText($('#timerUrl').value, $('#timerUrl'), $('#widgetMsg'), $('#btnTimerCopy')));
   $('#btnEmbedCopy').addEventListener('click', () => copyText($('#embedUrl').value, $('#embedUrl'), $('#widgetMsg'), $('#btnEmbedCopy')));
   $('#btnWidgetCopy').addEventListener('click', () => copyText($('#widgetUrl').value, $('#widgetUrl'), $('#widgetMsg'), $('#btnWidgetCopy')));
   try { const v = storage.get('ddayboard.iosOpacity'); if (v) $('#iosOpacity').value = v; } catch { /* 무시 */ }

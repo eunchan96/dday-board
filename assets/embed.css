@@ -80,3 +80,29 @@ body {
 .subs, .recs { margin: 0; padding: 0 4px; list-style: none; display: grid; gap: 3px; }
 .sub, .rec { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .rec .rt { flex: none; color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* 일간 기록 타임라인 */
+.timeline { list-style: none; margin: 10px 0 6px; padding: 0; border-top: 1px solid var(--rule); }
+.tl-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); height: 22px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
+.tl-row:has(+ .tl-row.dash) { border-bottom: 1px dashed var(--rule); }
+.tl-h { align-self: center; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.tl-track { position: relative; border-left: 1px solid var(--rule); }
+.tl-seg { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; background: var(--c); }
+.tl-seg.live { opacity: .65; animation: pulse 2s ease-in-out infinite; }
+.tl-now { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--red); }
+@keyframes pulse { 50% { opacity: .35; } }
+.subs { margin-top: 8px; }
+
+/* 타이머 */
+.tm { padding: 8px 6px 4px; text-align: center; }
+.tm-what { margin: 0; color: var(--sub); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm.on .tm-what::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+.tm-time { margin: 2px 0 8px; min-height: 44px; font-size: 40px; line-height: 44px; font-weight: 800; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.tm.rest .tm-time { color: #23926A; }
+.tm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.tm-sel { min-width: 0; width: 100%; padding: 7px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--cell); color: var(--ink); font: inherit; font-size: 13px; }
+.tm-btn { width: 100%; padding: 9px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--cell); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.tm-btn.go { background: var(--today); border-color: var(--today); color: #fff; }
+.tm-btn:active { opacity: .8; }
+.tm-today { margin: 8px 6px 0; text-align: center; color: var(--faint); font-size: 12px; }
+.tm-msg { margin: 6px; min-height: 18px; text-align: center; color: var(--sub); font-size: 12px; }
