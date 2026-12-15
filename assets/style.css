@@ -2896,3 +2896,46 @@ body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar {
 @media (max-width: 640px) {
   body[data-screen="friends"] .topbar, body[data-screen="settings"] .topbar { margin: 0; padding-left: 0; padding-right: 0; }
 }
+
+/* 아래 탭바: 아이콘만 (이름은 화면 낭독용으로만 남김) */
+@media (max-width: 640px) {
+  .tabbar button { height: 52px; }
+  .tabbar button svg { width: 25px; height: 25px; }
+  .tabbar .has-dot::after { top: 12px; left: calc(50% + 9px); }
+  .tab-badge { top: 7px; left: calc(50% + 6px); }
+  .app { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .timer-fab { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .toast, .toast[popover] { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .toast[popover] { inset: auto 0 calc(64px + env(safe-area-inset-bottom)) 0; }
+}
+
+
+/* ═════ 처음 화면(보드 코드): 한 장의 카드 + 큰 입력 ═════ */
+body:has(#viewConnect:not([hidden])) { background: var(--sheet-2); }
+.connect { background: var(--sheet-2); }
+.connect-sheet { width: min(420px, 100%); margin: 0 auto; padding: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; align-items: stretch; }
+.connect-brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 14px; }
+.connect-logo { width: 40px; height: 40px; border-radius: 10px; display: block; }
+.connect-title { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
+.connect-lead { margin: 0 0 26px; text-align: center; font-size: 14px; line-height: 1.65; color: var(--pencil); }
+.connect-card {
+  display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 24px; background: var(--sheet);
+  box-shadow: 0 1px 2px rgba(25, 31, 40, 0.04), 0 8px 28px rgba(25, 31, 40, 0.06), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
+}
+.connect-field { display: flex; flex-direction: column; gap: 8px; }
+.connect-field > span { padding: 0 2px; font-size: 13px; font-weight: 650; color: var(--pencil); }
+.connect-field input {
+  width: 100%; height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--sheet-2); color: var(--ink);
+  font: 700 17px var(--font); letter-spacing: 0.08em; text-align: center; text-transform: uppercase;
+  box-shadow: 0 0 0 1px transparent; transition: box-shadow 0.15s, background-color 0.15s;
+}
+.connect-field input::placeholder { color: var(--pencil-2); font-weight: 600; letter-spacing: 0.04em; text-transform: none; font-size: 15px; }
+.connect-field input:focus { outline: 0; background: var(--sheet); box-shadow: 0 0 0 2px var(--pen); }
+.connect-card .msg:empty, .connect-sheet > .msg:empty { display: none; }
+.connect-card .msg, .connect-sheet > .msg { text-align: center; }
+.connect-or { display: flex; align-items: center; gap: 12px; margin: 22px 4px 14px; color: var(--pencil-2); font-size: 13px; font-weight: 600; }
+.connect-or::before, .connect-or::after { content: ''; flex: 1; height: 1px; background: var(--rule); }
+/* 버튼 위계 규칙(보통 버튼 = 옅은 바탕)이 바탕색과 같아지지 않게 흰 바탕으로 */
+.connect-sheet .btn.connect-create:not(.primary):not(.ghost):not(.danger) { background: var(--sheet); border-color: transparent; box-shadow: 0 0 0 1px var(--rule); }
+.connect-sheet .btn.connect-create:not(.primary):not(.ghost):not(.danger):hover { background: var(--sheet); box-shadow: 0 0 0 1px var(--pencil-2); }
+.connect-note { margin: 14px 8px 0; text-align: center; font-size: 13px; line-height: 1.6; color: var(--pencil); }
