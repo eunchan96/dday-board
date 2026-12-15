@@ -23,6 +23,7 @@ import {
 } from './groups.js';
 import { subjectPicker, taskSubjects, rememberSubject, customSubjects, setCustomSubjects, forgetSubject, addCustomSubject } from './subject-picker.js';
 import { initScrollbar } from './scrollbar.js';
+import { initUi, openChoice } from './ui.js';
 import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, handleKey as studyKey, loadStudy, setFriendTab, friendsTab, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
 
 const SYNC_INTERVAL = 30000;
@@ -1069,7 +1070,6 @@ async function makeCalendarKey() {
 /* ───── 받은 피드백 (관리자 보드에서만 보임) ───── */
 let fbAdmin = false;
 const FB_ADMIN_LOCAL = 'ddayboard.feedbackAdmin';
-const FB_KIND = { bug: '불편해요', idea: '이런 게 있으면', etc: '기타' };
 async function loadFeedbackAdmin() {
   if (!state.code) return;
   let r;
@@ -1081,7 +1081,7 @@ async function loadFeedbackAdmin() {
   $('#fbCount').textContent = r.unread ? `${r.unread}개 새 글` : '';
   const list = $('#fbList');
   list.replaceChildren(...(r.items.length ? r.items.map(f => h('div', { class: `set-row stack fb-item${f.unread ? ' new' : ''}` },
-    h('div', { class: 'fb-head' }, h('b', null, FB_KIND[f.kind] || f.kind), h('span', { class: 'set-sub' }, fmtAgo(new Date(f.at)))),
+    h('div', { class: 'fb-head' }, h('b', null, f.unread ? '새 글' : '의견'), h('span', { class: 'set-sub' }, fmtAgo(new Date(f.at)))),
     h('p', { class: 'fb-msg' }, f.message),
     f.contact ? h('span', { class: 'set-sub' }, `연락처 ${f.contact}`) : null))
     : [h('div', { class: 'set-row' }, h('span', { class: 'set-sub' }, '아직 받은 피드백이 없어요'))]));
@@ -1187,10 +1187,11 @@ function renderPush() {
   const on = support === 'ok' && push.subscribed;
   st.className = 'set-sub';
   $('#pushOpen').hidden = support !== 'embedded';
-  $('#btnPushOn').hidden = support !== 'ok' || on;
-  $('#btnPushOff').hidden = !on;
+  const sw = $('#pushSwitch');
+  sw.setAttribute('aria-checked', on ? 'true' : 'false');
+  sw.disabled = push.busy || support !== 'ok';
   $('#btnPushTest').hidden = !on;
-  $('#btnPushOn').disabled = $('#btnPushOff').disabled = $('#btnPushTest').disabled = push.busy;
+  $('#btnPushTest').disabled = push.busy;
   if (support === 'embedded') st.textContent = '노션 안에서는 켤 수 없어요';
   else if (support === 'ios-install') st.textContent = '아이폰은 홈 화면에 추가한 앱에서 켤 수 있어요';
   else if (support === 'unsupported') st.textContent = '이 브라우저는 알림을 지원하지 않아요';
@@ -1198,17 +1199,14 @@ function renderPush() {
   else if (on) { st.classList.add('ok'); st.textContent = `켜짐 · ${leadText(push.leads)}`; }
   else st.textContent = '꺼짐';
   $('#pushLeadsRow').hidden = support !== 'ok';
+  $('#pushLeadsRow').disabled = push.busy;
   $('#pushTestRow').hidden = !on;
-  fill($('#pushLeads'),
-    ...LEAD_OPTIONS.map(([min, label]) => h('button', {
-      type: 'button', 'aria-pressed': push.leads.includes(min) ? 'true' : 'false',
-      disabled: push.busy, onclick: () => toggleLead(min),
-    }, label)));
+  $('#pushLeadsValue').textContent = leadText(push.leads);
 }
 
 function leadText(leads) {
   const names = LEAD_OPTIONS.filter(([m]) => leads.includes(m)).map(([, l]) => l.replace(' 전', ''));
-  return names.length ? `${names.join(', ')} 전` : '알림 시점을 골라 주세요';
+  return names.length ? `${names.join(', ')} 전` : '고르기';
 }
 
 async function pushTask(label, fn, okText) {
@@ -1229,15 +1227,18 @@ async function loadPush() {
   renderPush();
 }
 
-function toggleLead(min) {
-  const next = push.leads.includes(min) ? push.leads.filter(m => m !== min) : [...push.leads, min];
-  if (!next.length) { const m = $('#pushMsg'); m.className = 'msg err'; m.textContent = '알림 시점을 하나 이상 골라 주세요'; return; }
-  push.leads = next.sort((a, b) => b - a);
-  if (!push.subscribed) { renderPush(); return; }
+// 알림 시점을 바꿈. 하나도 없으면 거절(false)
+function setLeadsTo(list) {
+  const next = list.slice().sort((a, b) => b - a);
+  if (!next.length) { toast('알림 시점을 하나 이상 골라 주세요'); return false; }
+  push.leads = next;
+  renderPush();
+  if (!push.subscribed) return true;
   pushTask('저장하는 중…', async () => {
     const r = await setLeads(state.code, push.leads);
     if (r && Array.isArray(r.leads)) push.leads = r.leads;
   }, '알림 시점을 바꿨어요');
+  return true;
 }
 
 /* ───── 토스트 ───── */
@@ -1815,6 +1816,7 @@ function bind() {
   $$('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $$('#modeBtn .ms-opt').forEach(o => o.addEventListener('click', () => { if ((o.dataset.m === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }));
   $('#btnFriends').addEventListener('click', () => setView('friends'));
+  $('#topTitle').addEventListener('click', () => $('#fltSlot .flt-btn')?.click());
   // 폰 아래 탭바: 일정 · 공부는 위쪽 탭과 같은 동작
   $$('#tabbar button').forEach(b => b.addEventListener('click', () => {
     const go = b.dataset.go;
@@ -1826,17 +1828,13 @@ function bind() {
   initSwipe();
   routeMsgsToToast();
   // 피드백: 종류 고르고 글을 적어 보냄 (실패하면 쓴 글은 그대로)
-  let fbKind = 'idea';
-  const paintFbKind = () => $$('#feedbackKind button').forEach(b => b.setAttribute('aria-checked', b.dataset.kind === fbKind ? 'true' : 'false'));
-  paintFbKind();
-  $$('#feedbackKind button').forEach(b => b.addEventListener('click', () => { fbKind = b.dataset.kind; paintFbKind(); }));
   $('#feedbackForm').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('#feedbackSend'), msg = $('#feedbackMsg'), text = $('#feedbackText').value.trim();
     if (!text) { msg.className = 'msg err'; msg.textContent = '내용을 적어 주세요'; return; }
     btn.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중…';
     try {
-      await api.feedback(state.code, fbKind, text, $('#feedbackContact').value.trim(), navigator.userAgent.slice(0, 280));
+      await api.feedback(state.code, 'etc', text, $('#feedbackContact').value.trim(), navigator.userAgent.slice(0, 280));
       $('#feedbackText').value = ''; msg.textContent = '';
       toast('보내 주셔서 고마워요');
     } catch (err) { msg.className = 'msg err'; msg.textContent = errText(err); }
@@ -1928,7 +1926,6 @@ function bind() {
   $('#colorScope').addEventListener('change', e => { colorScope = e.target.value; renderColors(); });
   $('#sdClose').addEventListener('click', () => $('#subjectDialog').close());
   $('#subjectDialog').addEventListener('close', () => { colorOpen = null; });
-  $$('.info-btn').forEach(b => b.addEventListener('click', () => { const t = document.getElementById(b.getAttribute('aria-controls')); t.hidden = !t.hidden; b.setAttribute('aria-expanded', t.hidden ? 'false' : 'true'); }));
   $('#btnShowCode').addEventListener('click', () => {
     codeShown = !codeShown;
     $('#codeText').value = codeShown ? state.code : mask(state.code);
@@ -2050,15 +2047,22 @@ function bind() {
   });
 
   // 마감 알림
-  $('#btnPushOn').addEventListener('click', () => pushTask('알림을 켜는 중…', async () => {
-    const r = await enablePush(state.code, push.leads);
-    push.subscribed = true;
-    if (r && Array.isArray(r.leads)) push.leads = r.leads;
-  }, '알림을 켰어요. 테스트 알림으로 확인해 보세요'));
-  $('#btnPushOff').addEventListener('click', () => pushTask('알림을 끄는 중…', async () => {
-    await disablePush(state.code);
-    push.subscribed = false;
-  }, '이 기기 알림을 껐어요'));
+  $('#pushSwitch').addEventListener('click', () => {
+    if (push.subscribed) {
+      pushTask('알림을 끄는 중…', async () => { await disablePush(state.code); push.subscribed = false; }, '이 기기 알림을 껐어요');
+    } else {
+      pushTask('알림을 켜는 중…', async () => {
+        const r = await enablePush(state.code, push.leads);
+        push.subscribed = true;
+        if (r && Array.isArray(r.leads)) push.leads = r.leads;
+      }, '알림을 켰어요. 테스트 알림으로 확인해 보세요');
+    }
+  });
+  $('#pushLeadsRow').addEventListener('click', () => openChoice({
+    anchor: $('#pushLeadsRow'), title: '알림 시점', multi: true, values: push.leads,
+    options: LEAD_OPTIONS.map(([min, label]) => ({ value: min, label })),
+    onPick: vals => setLeadsTo(LEAD_OPTIONS.map(([x]) => x).filter(x => vals.includes(x))),
+  }));
   $('#btnPushTest').addEventListener('click', () => pushTask('보내는 중…', () => testPush(state.code), '보냈어요. 몇 초 안에 알림이 와요'));
 
   // 스마트캠퍼스 전체 가져오기
@@ -2204,6 +2208,7 @@ bind();
 $('#scrim').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 initPickers();
 initScrollbar();
+initUi();
 applyTheme();
 const hashView = location.hash.slice(1);
 // 예전 버전은 공부를 view='study'로 저장했음

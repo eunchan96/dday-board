@@ -2686,3 +2686,125 @@ body[data-screen="settings"] .topbar { background: var(--sheet); margin: 0 -20px
 #settings .btn { border-radius: 14px; }
 #settings .btn.sm { height: 34px; padding: 0 14px; }
 #settings input[type="text"], #settings input[type="password"], #settings textarea, #settings select.scope-select { border-radius: 14px; }
+
+
+/* ═════ 일관성 정리 (고르기 · 설명 · 스위치 · 간격 · 상자) ═════ */
+
+/* 고르기: 시트(폰) · 떠 있는 목록(PC) */
+html.sheet-open { overflow: hidden; }
+.sheet-root { position: fixed; inset: 0; z-index: 90; }
+.sheet-scrim { position: absolute; inset: 0; background: rgba(16, 20, 31, 0.4); animation: fade-in 0.18s; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 82dvh; overflow-y: auto;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0;
+  background: var(--sheet); animation: sheet-up 0.22s ease-out;
+}
+.sheet-grab { display: block; width: 40px; height: 4px; margin: 2px auto 14px; border-radius: 2px; background: var(--rule); }
+.sheet-title { margin: 0 4px 10px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.sheet-done { width: 100%; height: 52px; margin-top: 12px; border-radius: 16px; font-size: 15px; }
+.ch-list { display: flex; flex-direction: column; gap: 2px; }
+.ch-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px;
+  border: 0; border-radius: 16px; background: none; color: var(--ink); font: 600 16px var(--font); text-align: left; cursor: pointer;
+}
+.ch-opt:hover { background: var(--sheet-2); }
+.ch-opt.on { color: var(--pen); }
+.ch-opt:disabled { opacity: 0.4; cursor: default; }
+.ch-label { min-width: 0; }
+.ch-check { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.menu-root { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.menu {
+  position: fixed; pointer-events: auto; max-height: min(60vh, 420px); overflow-y: auto; padding: 6px;
+  background: var(--sheet); border-radius: 16px; box-shadow: 0 10px 30px rgba(16, 20, 31, 0.18), 0 0 0 1px var(--rule);
+}
+.menu .ch-opt { min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 모든 선택 상자(<select>)는 같은 모양의 버튼으로 */
+button.cs-btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; max-width: 100%;
+  padding: 0 10px 0 12px; border: 1px solid var(--rule); border-radius: 12px; background-color: var(--sheet); background-image: none;
+  color: var(--ink); font: 600 14px var(--font); text-align: left; cursor: pointer;
+}
+button.cs-btn:hover { border-color: var(--pencil-2); }
+button.cs-btn[aria-expanded="true"] { border-color: var(--pen); box-shadow: 0 0 0 3px var(--pen-soft); }
+button.cs-btn:disabled { opacity: 0.5; cursor: default; }
+button.cs-btn[hidden] { display: none; }
+.cs-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-caret { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--pencil-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.cs-btn.goal-select { border-color: transparent; border-radius: 999px; background-color: var(--sheet-2); height: 32px; min-height: 0; }
+
+/* 설명(i): 떠 있는 말풍선 */
+.info-btn {
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--pencil-2);
+  display: inline-grid; place-items: center; vertical-align: middle; cursor: pointer; font-size: 0;
+}
+.info-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { color: var(--pen); background: var(--pen-soft); border: 0; }
+.tip {
+  position: fixed; z-index: 95; padding: 12px 14px; border-radius: 14px; background: var(--ink); color: var(--paper);
+  font-size: 13px; line-height: 1.5; box-shadow: 0 8px 24px rgba(16, 20, 31, 0.25);
+}
+.tip::before { content: ''; position: absolute; left: var(--ax, 50%); width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.tip.below::before { top: -5px; }
+.tip.above::before { bottom: -5px; }
+
+/* 켜고 끄기: 스위치 */
+.sw { position: relative; flex: none; width: 46px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 16%, var(--sheet)); cursor: pointer; transition: background 0.15s; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
+.sw[aria-checked="true"] { background: var(--pen); }
+.sw[aria-checked="true"] i { transform: translateX(18px); }
+.sw:disabled { opacity: 0.5; cursor: default; }
+.sw:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+
+/* 눌러서 고르는 줄: 이름 · 지금 값 · 화살표 */
+.nav-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nav-row:hover { background: var(--sheet-2); }
+.nav-row .row-value { margin-left: auto; color: var(--pen); font-size: 14px; font-weight: 650; text-align: right; }
+.nav-row > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--pencil-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 피드백: 바깥 상자 없이 입력만 */
+.fb-form { display: flex; flex-direction: column; gap: 12px; }
+.fb-form textarea, .fb-form input {
+  width: 100%; padding: 16px; border: 0; border-radius: 20px; background: var(--sheet); color: var(--ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rule) 80%, transparent); font: 500 15px var(--font); resize: vertical;
+}
+.fb-form textarea { min-height: 168px; }
+.fb-form input { height: 52px; padding: 0 16px; }
+.fb-form textarea:focus, .fb-form input:focus { outline: 0; box-shadow: 0 0 0 2px var(--pen); }
+.fb-form .msg:empty { display: none; }
+.btn.big { width: 100%; height: 52px; border-radius: 16px; font-size: 15px; }
+
+/* 간격: 카드 아래 다음 묶음 이름이 바짝 붙지 않게 (묶음 사이는 늘 같은 간격) */
+#settings .sec-head, #settings .set-group > .sec-head:first-child { margin: 0 4px 8px; }
+#settings .set-group + .set-group, #settings .set-card + .sec-head, #settings .set-card + .set-card { margin-top: 28px; }
+#settings .set-group:first-child { margin-top: 0; }
+#fsMain { display: flex; flex-direction: column; gap: 28px; }
+.friends-screen .sec-head, .friends-screen .f-group-head { margin: 0 4px 8px; }
+
+/* 안에 입력 한 줄뿐인 카드는 상자를 없앰 (상자 안의 상자 방지) */
+.set-card:has(> .set-row.stack:only-child) { background: none; box-shadow: none; border: 0; padding: 0; overflow: visible; }
+.set-card:has(> .set-row.stack:only-child) > .set-row.stack { padding: 0; }
+
+/* 친구 화면도 설정과 같은 카드 모양 */
+body[data-screen="friends"] { background: var(--sheet-2); }
+body[data-screen="friends"] .topbar { background: var(--sheet); margin: 0 -20px; padding-left: 20px; padding-right: 20px; border-bottom: 1px solid var(--rule); }
+.friends-screen .set-card, .friends-screen ol.friend-list {
+  border: 0; border-radius: 24px; background: var(--sheet); padding: 8px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(25, 31, 40, 0.04), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
+}
+.friends-screen .set-card .set-row { border-top: 0; border-radius: 16px; padding: 12px; }
+
+@media (max-width: 640px) {
+  body[data-screen="friends"] .topbar { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+  /* 상단바: 떠 있는 필터 창이 화면 기준으로 열리도록 흐림 효과를 뺌 (효과가 있으면 fixed가 상단바 기준이 됨) */
+  .topbar, .study-mode .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--paper); }
+  /* 일정 · 캘린더: 왼쪽 제목이 곧 필터 (따로 필터 단추 없음) */
+  .top-title { cursor: pointer; }
+  .topbar .flt-slot .flt-btn { display: none; }
+  .flt-pop, .flt-pop.right, .flt-slot .flt-pop {
+    position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 58px); width: auto; z-index: 60;
+    max-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); overflow-y: auto; border-radius: 20px;
+  }
+}
