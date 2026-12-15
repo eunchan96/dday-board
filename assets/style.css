@@ -2634,3 +2634,20 @@ body[data-screen] #btnNew, body[data-screen] #timerChip, body[data-screen] #topT
 /* 랭킹 머리줄: 가볍게 — 작은 제목 + 기간 알약 */
 .friends-screen .f-h { font-size: 14px; color: var(--pencil); font-weight: 700; }
 .f-range-select { height: 32px; font-size: 13px; }
+
+/* 공부 탭에는 스마트캠퍼스 공지 단추 없음 */
+.study-mode #btnNotices { display: none !important; }
+
+/* 상단바 왼쪽 제목은 누르는 게 아니라 지금 보는 분류 표시 */
+.top-title { cursor: default; }
+
+/* ═════ 설정 항목 화면: 묶음마다 작은 이름 + 둥근 카드, 줄은 넉넉하게 ═════ */
+#settings .sec-head { margin: 24px 6px 8px; }
+#settings .sec-head:first-child, #settings .set-group > .sec-head:first-child { margin-top: 4px; }
+#settings .sec-head h4 { font-size: 13px; font-weight: 700; color: var(--pencil); }
+#settings .set-card { border-radius: 16px; }
+#settings .set-row { min-height: 56px; padding: 12px 16px; }
+#settings .set-more > summary { padding: 14px 16px; }
+#settings .set-group + .set-group { margin-top: 0; }
+#settings .settings-body { display: flex; flex-direction: column; gap: 0; }
+#feedbackForm textarea { resize: vertical; min-height: 120px; }

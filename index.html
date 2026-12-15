@@ -67,10 +67,7 @@
 <!-- 앱 -->
 <div class="app" id="viewApp" hidden>
   <header class="topbar">
-    <button type="button" class="top-title" id="topTitle" aria-label="분류 · 필터 열기">
-      <span id="topTitleText"></span>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg>
-    </button>
+    <div class="top-title" id="topTitle"><span id="topTitleText"></span></div>
     <div class="semester lead">
       <div class="mode-tabs" id="modeBtn" role="tablist" aria-label="일정 · 공부 (S로 바꾸기)">
         <span class="sr-only" id="modeLabel">일정</span>
@@ -141,6 +138,9 @@
       </button>
       <h1 class="screen-title" id="screenTitle"></h1>
       <div class="screen-actions" id="screenActions" hidden>
+        <button type="button" class="btn icon ghost" id="btnFriendList" aria-label="친구 목록" title="친구 목록">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 9a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6zM2.5 16.5c.5-2.8 2.4-4.4 5-4.4s4.5 1.6 5 4.4M13 4a2.6 2.6 0 0 1 0 5M15 12.4c1.4.6 2.3 2 2.6 4.1"/></svg>
+        </button>
         <button type="button" class="btn icon ghost add-friend" id="btnFriendAdd" aria-label="친구 신청" title="친구 신청">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.8 16.5c.6-3 2.6-4.6 5.2-4.6s4.1 1 4.9 3M15.5 10v5M13 12.5h5"/></svg>
           <i class="f-count" id="friendReqCount" hidden></i>
@@ -160,11 +160,8 @@
 
   <div class="study" id="viewStudy" hidden></div>
 
-  <!-- 친구 (화면): 위에 랭킹, 아래에 친구 목록 -->
-  <main class="screen friends-screen" id="viewFriends" hidden aria-label="친구">
-    <section class="fs-block" aria-label="랭킹"><div id="fsRank"></div></section>
-    <section class="fs-block" aria-label="친구 목록"><div id="fsList"></div></section>
-  </main>
+  <!-- 친구 (화면): 랭킹이 첫 화면, 친구 목록 · 친구 신청 · 개인 설정은 상단바 버튼으로 -->
+  <main class="screen friends-screen" id="viewFriends" hidden aria-label="친구"><div id="fsMain"></div></main>
 
   <!-- 설정 (화면) -->
   <main class="screen set-screen" id="settings" hidden aria-label="설정">
@@ -185,10 +182,14 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.5"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.5"/><rect x="3.5" y="11" width="13" height="5.5" rx="1.5"/></svg>
         <b>위젯</b><span>폰 홈 화면 · 노션</span>
       </button>
-      <button type="button" class="set-tile wide" data-page="device">
+      <button type="button" class="set-tile" data-page="device">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg>
-        <b>이 기기</b><span>화면 · 보드 코드 · 백업</span><i class="nav-dot" id="devNavDot" hidden></i>
+        <b>이 기기</b><span>화면 · 보드 코드 · 백업</span>
       </button>
+    <button type="button" class="set-tile" data-page="feedback">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>
+      <b>피드백</b><span>불편한 점 · 바라는 점</span><i class="nav-dot" id="devNavDot" hidden></i>
+    </button>
     </div>
     <div class="settings-body set-pages" id="setPages" hidden>
       <section class="set-group" data-tab="lms">
@@ -481,7 +482,25 @@
         <p class="msg pad" id="widgetMsg" role="status"></p>
       </section>
   
-      <section class="set-group" id="feedbackAdmin" data-tab="device" hidden>
+      <section class="set-group" data-tab="feedback">
+      <div class="set-card">
+        <form class="set-row stack" id="feedbackForm" autocomplete="off">
+          <div class="segmented" id="feedbackKind" role="radiogroup" aria-label="종류">
+            <button type="button" role="radio" data-kind="bug">불편해요</button>
+            <button type="button" role="radio" data-kind="idea">이런 게 있으면</button>
+            <button type="button" role="radio" data-kind="etc">기타</button>
+          </div>
+          <textarea id="feedbackText" rows="5" maxlength="2000" placeholder="쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요" aria-label="내용"></textarea>
+          <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 연락처 (선택)" aria-label="연락처 (선택)">
+          <div class="row-actions">
+            <span class="msg" id="feedbackMsg" role="status"></span>
+            <button class="btn primary" id="feedbackSend" type="submit">보내기</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="set-group" id="feedbackAdmin" data-tab="feedback" hidden>
         <div class="sec-head"><h4>받은 피드백 <span class="fb-count" id="fbCount"></span></h4></div>
         <div class="set-card" id="fbList"></div>
       </section>
@@ -493,9 +512,6 @@
     <span class="status" id="status" role="status"></span>
     <button class="btn icon ghost sync-btn" id="btnSync" title="새로 불러오기 (스마트캠퍼스 포함)" aria-label="새로 불러오기">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
-    </button>
-    <button class="btn sm ghost feedback-btn" id="btnFeedback" type="button" title="의견 · 불편한 점 보내기">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>피드백
     </button>
   </footer>
 
@@ -612,50 +628,6 @@
     </button>
   </header>
   <div class="settings-body"><ul class="notice-list" id="noticeList"></ul></div>
-</dialog>
-
-<!-- 친구 -->
-<dialog class="settings" id="friendsDialog" aria-labelledby="friendsTitle">
-  <header class="panel-head">
-    <h2 id="friendsTitle">친구</h2>
-    <button class="btn icon ghost" id="friendsClose" aria-label="닫기">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
-    </button>
-  </header>
-  <div class="settings-wrap">
-  <nav class="set-nav" id="friendsNav" role="tablist" aria-label="친구 항목">
-    <button type="button" role="tab" data-tab="add">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.8 16.5c.6-3 2.6-4.6 5.2-4.6s4.1 1 4.9 3M15.5 10v5M13 12.5h5"/></svg>
-      <span>친구 신청</span><span class="f-count" hidden></span>
-    </button>
-    <button type="button" role="tab" data-tab="me">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 9.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M3.8 17c.6-3.2 3-5 6.2-5s5.6 1.8 6.2 5"/></svg>
-      <span>개인 설정</span>
-    </button>
-  </nav>
-  <div class="settings-body friends-body" id="friendsBody"></div>
-  </div>
-</dialog>
-
-<!-- 피드백 -->
-<dialog class="settings small" id="feedbackDialog" aria-labelledby="feedbackTitle">
-  <header class="panel-head">
-    <h2 id="feedbackTitle">피드백</h2>
-    <button class="btn icon ghost" id="feedbackClose" aria-label="닫기">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
-    </button>
-  </header>
-  <form class="settings-body" id="feedbackForm" autocomplete="off">
-    <div class="segmented" id="feedbackKind" role="radiogroup" aria-label="종류">
-      <button type="button" role="radio" data-kind="bug">불편해요</button>
-      <button type="button" role="radio" data-kind="idea">이런 게 있으면</button>
-      <button type="button" role="radio" data-kind="etc">기타</button>
-    </div>
-    <textarea id="feedbackText" rows="5" maxlength="2000" placeholder="쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요" aria-label="내용"></textarea>
-    <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 연락처 (선택)" aria-label="연락처 (선택)">
-    <p class="msg" id="feedbackMsg" role="status"></p>
-  </form>
-  <footer class="panel-foot"><button class="btn primary" id="feedbackSend" type="submit" form="feedbackForm">보내기</button></footer>
 </dialog>
 
 <!-- 새 보드 코드 안내 -->

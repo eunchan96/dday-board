@@ -27,7 +27,7 @@ const MODES = [
 ];
 const GOALS = [60, 120, 180, 240, 300, 360, 480, 600];
 
-let ctx = { toast: () => {}, openTask: () => {}, onTimer: () => {} };
+let ctx = { toast: () => {}, openTask: () => {}, onTimer: () => {}, onFriendsPage: () => {} };
 
 /* ───── 날짜 ───── */
 const studyDate = (d = new Date()) => startOfDay(new Date(new Date(d).getTime() - DAY_SHIFT));
@@ -1455,19 +1455,11 @@ function renderFriendsBtn() {
   if (btn) btn.title = req ? `친구 신청 ${req}개` : n ? `친구 ${n}명 공부 중` : '친구';
 }
 
-// 친구 신청 · 개인 설정 창 (랭킹과 목록은 친구 화면에)
-export async function openFriends(tab) {
-  friendMsg = { text: '', err: false };
-  friendTab = tab === 'me' ? 'me' : 'add';
-  renderFriends();
-  const d = $('#friendsDialog');
-  if (d && !d.open) d.showModal();
-  if (!study.loaded) await loadStudy();
-  await loadFriends();
-}
 
 // 친구 화면을 열었을 때: 내 정보 · 친구 목록을 받아 그림
 export async function onShowFriends() {
+  friendTab = 'rank'; friendEdit = null; friendMsg = { text: '', err: false };
+  ctx.onFriendsPage();
   renderFriends();
   if (!study.loaded) await loadStudy();
   renderFriends();
@@ -1483,54 +1475,33 @@ const liveMinOf = r => (r.liveSince ? Math.max(0, Math.floor((Date.now() - new D
 let friendTab = 'rank';
 const FRIEND_TABS = ['rank', 'list', 'add', 'me'];
 let friendEdit = null;            // 친구 목록에서 이름을 고치는 중인 친구 코드
-let friendTarget = null;          // 친구 화면(랭킹 · 목록)에 그리는 중이면 그 칸
-function setFriendTab(tab) {
+export function setFriendTab(tab) {
   friendTab = FRIEND_TABS.includes(tab) ? tab : 'rank';
+  friendEdit = null;
   friendMsg = { text: '', err: false };
   renderFriends();
-  const body = $('#friendsBody'); if (body) body.scrollTop = 0;
+  window.scrollTo(0, 0);
+  ctx.onFriendsPage();
 }
-
-function renderFriendsNav(vis) {
-  const nav = $('#friendsNav');
-  if (!nav) return;
-  nav.hidden = !vis;
-  const req = study.requests.incoming.length;
-  for (const b of nav.querySelectorAll('button')) {
-    b.setAttribute('aria-selected', b.dataset.tab === friendTab ? 'true' : 'false');
-    const dot = b.querySelector('.f-count');
-    if (dot) { dot.hidden = !(b.dataset.tab === 'add' && req); dot.textContent = req; }
-    if (!b.dataset.bound) { b.dataset.bound = '1'; b.addEventListener('click', () => setFriendTab(b.dataset.tab)); }
-  }
-}
+export const friendsTab = () => friendTab;
 
 function renderFriends() {
   renderFriendsBtn();
-  const screenEl = $('#viewFriends');
-  if (screenEl && !screenEl.hidden) {
-    const keep = friendTab;
-    try {
-      friendTarget = $('#fsRank'); friendTab = 'rank'; renderFriendsBody();
-      friendTarget = $('#fsList'); friendTab = 'list'; renderFriendsBody();
-    } finally { friendTarget = null; friendTab = keep; }
-  }
-  renderFriendsBody();   // 창 (친구 신청 · 개인 설정)
+  renderFriendsBody();
 }
 export const renderFriendsScreen = renderFriends;
 
 function renderFriendsBody() {
-  const body = friendTarget || $('#friendsBody');
+  const body = $('#fsMain');
   if (!body) return;
-  const msg = friendMsg.text && !(friendTarget && friendTarget.id === 'fsRank') ? h('p', { class: `msg f-msg${friendMsg.err ? ' err' : ' ok'}`, role: 'status' }, friendMsg.text) : null;
+  const msg = friendMsg.text ? h('p', { class: `msg f-msg${friendMsg.err ? ' err' : ' ok'}`, role: 'status' }, friendMsg.text) : null;
   const p = study.profile;
-  if (!friendTarget) renderFriendsNav(!!(p && p.visible));
 
   if (!p || !p.visible) {
-    if (friendTarget && friendTarget.id === 'fsList') { body.replaceChildren(); return; }
     const nick = h('input', { type: 'text', maxlength: 20, placeholder: '닉네임', 'aria-label': '닉네임', value: p ? p.nickname : '' });
     const go = () => friendAction(async () => {
       study.profile = await api.studyProfile(state.code, nick.value);
-      friendTab = 'add';
+      friendTab = 'add'; ctx.onFriendsPage();
       await loadFriends();
     }, p ? '다시 공개했어요' : '친구 코드를 만들었어요. 친구에게 알려 주세요');
     nick.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
@@ -1587,7 +1558,7 @@ function renderFriendsBody() {
             h('span', { class: 'f-time' }, fmtSpent(v)));
         })),
         rows.length === 1 ? h('p', { class: 'f-empty' }, '아직 친구가 없어요. ',
-          h('button', { type: 'button', class: 'link', onclick: () => openFriends('add') }, '친구 신청'), '에서 코드로 신청해 보세요.') : null));
+          h('button', { type: 'button', class: 'link', onclick: () => setFriendTab('add') }, '친구 신청'), '에서 코드로 신청해 보세요.') : null));
     return;
   }
 
@@ -1629,7 +1600,7 @@ function renderFriendsBody() {
       group(['친구', list.length ? h('span', { class: 'f-count plain' }, list.length) : null], h('div', { class: 'set-card' },
         list.length ? list.map(item)
           : h('div', { class: 'set-row' }, h('span', { class: 'set-sub' }, '아직 친구가 없어요'),
-            h('button', { type: 'button', class: 'btn sm', onclick: () => openFriends('add') }, '친구 신청')))),
+            h('button', { type: 'button', class: 'btn sm', onclick: () => setFriendTab('add') }, '친구 신청')))),
       list.length ? h('p', { class: 'help fine f-note' }, '바꾼 이름은 나에게만 보여요') : null);
     return;
   }
@@ -1759,7 +1730,7 @@ export function initStudy(options) {
   });
   // 친구 목록은 공부 모드일 때 1분마다 (위쪽 버튼의 "공부 중" 숫자)
   setInterval(() => {
-    if (!document.hidden && (!$('#viewStudy')?.hidden || !$('#viewFriends')?.hidden || $('#friendsDialog')?.open)) loadFriends();
+    if (!document.hidden && (!$('#viewStudy')?.hidden || !$('#viewFriends')?.hidden)) loadFriends();
   }, 60000);
   tick();
   // 다른 기기에서 시작·끝낸 타이머 받아 오기: 처음, 창으로 돌아올 때, 보는 동안 20초마다
