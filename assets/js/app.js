@@ -2122,6 +2122,14 @@ function bind() {
   document.addEventListener('keydown', e => {
     if (!state.code) return;
     if (e.key === 'Escape' && !$('#panel').hidden) { closePanel(); return; }
+    // 설정 · 친구 화면: Esc로 한 단계 뒤로 (항목 안 → 첫 화면 → 일정/공부)
+    if (e.key === 'Escape' && ui.screen && !document.querySelector('dialog[open], .sheet-root, .menu-root, .tip')
+        && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) {
+      if (ui.screen === 'settings' && ui.settingsPage) { ui.settingsPage = null; paintSettingsPage(); }
+      else if (ui.screen === 'friends' && friendsTab() !== 'rank') setFriendTab('rank');
+      else closeSettings();
+      return;
+    }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!$('#panel').hidden || ui.screen) return;

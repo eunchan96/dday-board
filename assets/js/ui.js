@@ -75,7 +75,9 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
     panel.style.minWidth = `${Math.max(r.width, 160)}px`;
     panel.style.maxWidth = `${innerWidth - 24}px`;
     const mh = panel.offsetHeight, mw = panel.offsetWidth;
-    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    const bar = document.getElementById('tabbar');
+    const reserve = bar && getComputedStyle(bar).display !== 'none' ? bar.offsetHeight + 8 : 0;
+    const below = innerHeight - r.bottom - 12 - reserve, above = r.top - 12;
     const up = mh > below && above > below;                       // 아래 자리가 모자라면 위로
     panel.style.maxHeight = `${Math.max(120, Math.min(mh, up ? above : below) - 6)}px`;
     panel.style.top = up ? `${Math.max(12, r.top - Math.min(mh, above) - 6)}px` : `${r.bottom + 6}px`;
@@ -162,7 +164,7 @@ function enhanceSelect(sel) {
 
   const sync = () => {
     const o = sel.options[sel.selectedIndex];
-    label.textContent = o ? o.textContent : '';
+    label.textContent = o ? (sel.dataset.prefix || '') + o.textContent : '';
     btn.className = `cs-btn ${[...sel.classList].join(' ')}`.trim();
     btn.disabled = sel.disabled;
     btn.hidden = sel.hidden;
