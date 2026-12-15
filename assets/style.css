@@ -2508,3 +2508,117 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
   .toast[popover] { inset: auto 0 calc(72px + env(safe-area-inset-bottom)) 0; }
   .compact .tabbar { display: none !important; }
 }
+
+/* ═════ 폰 상단바: 한 줄 (일정: 분류 · 목록|캘린더 · 필터 · 검색 · 추가 / 공부: 오늘|기록) ═════ */
+.timer-fab { display: none; }
+@media (max-width: 640px) {
+  .topbar, .study-mode .topbar { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
+  .topbar .semester { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; }
+  .topbar #planViews, .topbar:has(.flt-slot:not(:empty)) #planViews { order: 2; flex: none; margin: 0 !important; }
+  .topbar .flt-slot { order: 3; flex: none; display: block; }
+  .topbar .flt-slot:empty { display: none; }
+  .topbar #studyViews { order: 2; flex: 1 1 auto; margin: 0; }
+  .topbar .actions { order: 4; flex: none; display: flex; align-items: center; gap: 2px; }
+  .topbar .views button { flex: none; padding: 0 11px; }
+  .study-mode .topbar .semester, .study-mode .topbar .flt-slot { display: none; }
+  .study-mode .topbar #studyViews button { flex: 1; }
+  /* 타이머는 상단바가 아니라 오른쪽 아래에 떠 있음 */
+  #timerChip, #topTimer, .study-mode .top-timer { display: none !important; }
+  .search-open .topbar .search { top: 50%; bottom: auto; transform: translateY(-50%); padding: 4px 0; }
+
+  .timer-fab {
+    position: fixed; right: 14px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 35;
+    display: flex; align-items: center; gap: 4px; padding: 4px;
+    border-radius: 999px; background: var(--ink); color: var(--paper);
+    box-shadow: 0 6px 20px rgba(16, 20, 31, 0.28);
+  }
+  .timer-fab[hidden] { display: none; }
+  .timer-fab.idle { padding: 0; background: var(--pen); color: #fff; }
+  .timer-fab.rest { background: var(--green); color: #fff; }
+  .timer-fab button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .fab-go { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; }
+  .timer-fab:not(.idle) .fab-go { width: 40px; height: 40px; background: color-mix(in srgb, var(--paper) 22%, transparent); }
+  .fab-go svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+  .fab-time { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 6px 0 12px; font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .fab-time i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 30%, transparent); animation: live-pulse 1.6s ease-in-out infinite; }
+  .compact .timer-fab { display: none !important; }
+}
+
+/* ═════ 폰 공부 > 오늘: 타이머 · 오늘 합계 · 타임라인이 한 흐름으로 ═════ */
+@media (max-width: 640px) {
+  .st-today { display: flex; flex-direction: column; gap: 0; }
+  .st-left, .st-right { display: contents; }
+  .st-right { margin: 0; padding: 0; border: 0; }
+  .timer-card { order: 1; margin-bottom: 0; border-radius: 14px 14px 0 0; }
+  .tl-head {
+    order: 2; padding: 4px 16px 14px; margin-bottom: 16px; border-radius: 0 0 14px 14px;
+    background: color-mix(in srgb, var(--c, var(--pen)) 9%, var(--sheet-2));
+  }
+  .tl-wrap { order: 3; }
+  .st-right > :nth-child(3) { order: 4; }
+  .day-subjects { order: 5; }
+  .s-plans { order: 6; margin-top: 26px; }
+  .s-live-friends { order: 7; }
+  .today-total { font-size: 30px; }
+}
+
+/* ═════ 화면: 친구 · 설정 ═════ */
+.screen { width: 100%; max-width: 760px; margin: 0 auto; padding: 6px 0 24px; flex: 1; }
+.screen[hidden] { display: none; }
+.screen-bar { display: none; }
+body[data-screen="friends"] .next, body[data-screen="settings"] .next,
+body[data-screen="friends"] .layout, body[data-screen="settings"] .layout,
+body[data-screen="friends"] #viewStudy, body[data-screen="settings"] #viewStudy,
+body[data-screen="friends"] .statusbar, body[data-screen="settings"] .statusbar { display: none !important; }
+body[data-screen="settings"] .timer-fab { display: none !important; }
+
+/* 상단바: 화면에서는 제목 + 그 화면의 버튼 (일정 · 공부용 컨트롤은 숨김) */
+body[data-screen] .topbar { display: flex; align-items: center; gap: 8px; }
+body[data-screen] .screen-bar { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; order: 2; }
+body[data-screen] .topbar .semester { order: 1; flex: none; }
+body[data-screen] .topbar .actions { order: 3; flex: none; }
+body[data-screen] .topbar .sem-select, body[data-screen] .topbar .search, body[data-screen] .topbar .views,
+body[data-screen] .topbar .flt-slot, body[data-screen] #btnSearch, body[data-screen] #btnNotices,
+body[data-screen] #btnNew, body[data-screen] #timerChip, body[data-screen] #topTimer { display: none !important; }
+.screen-title { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.screen-actions { display: flex; align-items: center; gap: 4px; }
+.screen-actions[hidden], #screenBack[hidden] { display: none; }
+.screen-actions .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.screen-actions .btn.icon svg { width: 20px; height: 20px; }
+#screenBack svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.screen-actions .f-count { margin-left: 6px; }
+@media (max-width: 640px) {
+  body[data-screen] .topbar .semester { display: none; }
+  body[data-screen] .topbar .actions { display: none; }
+}
+
+/* 설정: 항목 상자 (2열) */
+.set-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.set-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  min-height: 116px; padding: 16px; border: 1px solid var(--rule); border-radius: var(--radius-m);
+  background: var(--sheet); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+.set-tile:hover { border-color: var(--pencil-2); background: var(--sheet-2); }
+.set-tile:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.set-tile svg { width: 28px; height: 28px; margin-bottom: 10px; fill: none; stroke: var(--pen); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.set-tile b { font-size: 16px; font-weight: 750; }
+.set-tile span { font-size: 13px; color: var(--pencil); }
+.set-tile.wide { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 12px; }
+.set-tile.wide svg { margin: 0; flex: none; }
+.set-tile.wide span { margin-left: auto; }
+.set-tile .nav-dot { position: absolute; top: 14px; right: 14px; margin: 0; }
+
+/* 설정 항목 화면: 창이 아니므로 안쪽 스크롤 · 여백 없이 */
+#settings.screen { width: 100%; height: auto; }
+#settings .settings-body { padding: 0; overflow: visible; }
+#settings .set-group > h3 { display: none; }
+
+/* 친구: 위 랭킹, 아래 친구 목록 */
+.friends-screen { display: flex; flex-direction: column; gap: 26px; }
+.friends-screen .set-group { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; }
+.friends-screen .f-h { margin: 0; font-size: 18px; font-weight: 750; }
+.friends-screen .f-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.friends-screen .friend-list { margin: 0; }
+.fs-block:empty, #fsList:empty { display: none; }

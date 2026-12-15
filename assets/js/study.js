@@ -546,6 +546,7 @@ function svgIcon(d, filled = false) {
 }
 const playIcon = () => svgIcon(['M7 5.2v9.6l7.6-4.8z'], true);
 const pauseIcon = () => svgIcon(['M6.5 5h2.6v10H6.5zM10.9 5h2.6v10h-2.6z'], true);
+const stopIcon = () => svgIcon(['M5.5 5.5h9v9h-9z'], true);
 const skipIcon = () => svgIcon(['M5.5 5.2v9.6l6.6-4.8zM13.2 5h2.2v10h-2.2z'], true);
 const plusIcon = () => svgIcon(['M10 4.5v11M4.5 10h11']);
 const watchIcon = () => svgIcon(['M10 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM10 8v3l2 1.4M8.3 2.8h3.4M15 5.5l1.2-1.2']);
@@ -657,7 +658,31 @@ function build(root) {
 }
 
 // ▶ · ❚❚ · ■ 는 상단바(친구 버튼 왼쪽)에. 오늘 · 기록 어느 탭에서든 쓸 수 있게
+// 폰: 오른쪽 아래에 떠 있는 타이머. 쉬는 중이면 ▶ 하나, 돌고 있으면 [시간][■]
+function renderTimerFab() {
+  const fab = $('#timerFab');
+  if (!fab) return;
+  const idle = timer.phase === 'idle';
+  const rest = timer.phase === 'rest';
+  fab.hidden = false;
+  fab.className = `timer-fab ${idle ? 'idle' : rest ? 'rest' : 'on'}`;
+  fab.style.setProperty('--c', rest ? 'var(--green)' : subjectColor(timer.subject));
+  const go = h('button', {
+    type: 'button', class: 'fab-go',
+    title: idle ? '타이머 시작' : rest ? '쉬는 시간 끝' : '끝내기',
+    'aria-label': idle ? '타이머 시작' : rest ? '쉬는 시간 끝내기' : '끝내고 기록',
+    onclick: idle ? startByUser : rest ? toIdle : stop,
+  }, idle ? playIcon() : stopIcon());
+  if (idle) { fab.replaceChildren(go); return; }
+  const t = timerSummary();
+  fab.replaceChildren(
+    h('button', { type: 'button', class: 'fab-time', title: '공부 화면으로', 'aria-label': '공부 화면으로', dataset: { fab: 'open' } },
+      h('i'), h('span', { id: 'fabTime' }, t ? t.text : '')),
+    go);
+}
+
 function renderTopTimer() {
+  renderTimerFab();
   const box = $('#topTimer');
   if (!box) return;
   const idle = timer.phase === 'idle';
@@ -693,6 +718,7 @@ export function render() {
 function renderTimer() {
   const idle = timer.phase === 'idle';
   el.timerCard.style.setProperty('--c', timer.phase === 'rest' ? 'var(--green)' : subjectColor(timer.subject));
+  el.todayRoot.style.setProperty('--c', timer.phase === 'rest' ? 'var(--green)' : subjectColor(timer.subject));
   el.timerCard.dataset.phase = timer.phase;
   el.timerCard.classList.toggle('paused', !idle && !timer.running);
 
@@ -1415,19 +1441,30 @@ function renderFriendsBtn() {
   badge.hidden = !n && !req;
   badge.textContent = req ? `+${req}` : n;
   badge.classList.toggle('req', !!req);
+  const rc = $('#friendReqCount');
+  if (rc) { rc.hidden = !req; rc.textContent = req; }
   const tb = $('#tabFriendsBadge');
   if (tb) { tb.hidden = !n && !req; tb.textContent = req ? `+${req}` : n; tb.classList.toggle('req', !!req); }
   const btn = $('#btnFriends');
   if (btn) btn.title = req ? `친구 신청 ${req}개` : n ? `친구 ${n}명 공부 중` : '친구';
 }
 
+// 친구 신청 · 개인 설정 창 (랭킹과 목록은 친구 화면에)
 export async function openFriends(tab) {
   friendMsg = { text: '', err: false };
-  friendTab = FRIEND_TABS.includes(tab) ? tab : (study.requests.incoming.length ? 'add' : 'rank');
+  friendTab = tab === 'me' ? 'me' : 'add';
   renderFriends();
   const d = $('#friendsDialog');
   if (d && !d.open) d.showModal();
   if (!study.loaded) await loadStudy();
+  await loadFriends();
+}
+
+// 친구 화면을 열었을 때: 내 정보 · 친구 목록을 받아 그림
+export async function onShowFriends() {
+  renderFriends();
+  if (!study.loaded) await loadStudy();
+  renderFriends();
   await loadFriends();
 }
 
@@ -1440,6 +1477,7 @@ const liveMinOf = r => (r.liveSince ? Math.max(0, Math.floor((Date.now() - new D
 let friendTab = 'rank';
 const FRIEND_TABS = ['rank', 'list', 'add', 'me'];
 let friendEdit = null;            // 친구 목록에서 이름을 고치는 중인 친구 코드
+let friendTarget = null;          // 친구 화면(랭킹 · 목록)에 그리는 중이면 그 칸
 function setFriendTab(tab) {
   friendTab = FRIEND_TABS.includes(tab) ? tab : 'rank';
   friendMsg = { text: '', err: false };
@@ -1462,13 +1500,27 @@ function renderFriendsNav(vis) {
 
 function renderFriends() {
   renderFriendsBtn();
-  const body = $('#friendsBody');
+  const screenEl = $('#viewFriends');
+  if (screenEl && !screenEl.hidden) {
+    const keep = friendTab;
+    try {
+      friendTarget = $('#fsRank'); friendTab = 'rank'; renderFriendsBody();
+      friendTarget = $('#fsList'); friendTab = 'list'; renderFriendsBody();
+    } finally { friendTarget = null; friendTab = keep; }
+  }
+  renderFriendsBody();   // 창 (친구 신청 · 개인 설정)
+}
+export const renderFriendsScreen = renderFriends;
+
+function renderFriendsBody() {
+  const body = friendTarget || $('#friendsBody');
   if (!body) return;
-  const msg = friendMsg.text ? h('p', { class: `msg f-msg${friendMsg.err ? ' err' : ' ok'}`, role: 'status' }, friendMsg.text) : null;
+  const msg = friendMsg.text && !(friendTarget && friendTarget.id === 'fsRank') ? h('p', { class: `msg f-msg${friendMsg.err ? ' err' : ' ok'}`, role: 'status' }, friendMsg.text) : null;
   const p = study.profile;
-  renderFriendsNav(!!(p && p.visible));
+  if (!friendTarget) renderFriendsNav(!!(p && p.visible));
 
   if (!p || !p.visible) {
+    if (friendTarget && friendTarget.id === 'fsList') { body.replaceChildren(); return; }
     const nick = h('input', { type: 'text', maxlength: 20, placeholder: '닉네임', 'aria-label': '닉네임', value: p ? p.nickname : '' });
     const go = () => friendAction(async () => {
       study.profile = await api.studyProfile(state.code, nick.value);
@@ -1530,7 +1582,7 @@ function renderFriends() {
             h('span', { class: 'f-time' }, fmtSpent(v)));
         })),
         rows.length === 1 ? h('p', { class: 'f-empty' }, '아직 친구가 없어요. ',
-          h('button', { type: 'button', class: 'link', onclick: () => setFriendTab('add') }, '친구 신청'), '에서 코드로 신청해 보세요.') : null));
+          h('button', { type: 'button', class: 'link', onclick: () => openFriends('add') }, '친구 신청'), '에서 코드로 신청해 보세요.') : null));
     return;
   }
 
@@ -1572,7 +1624,7 @@ function renderFriends() {
       group(['친구', list.length ? h('span', { class: 'f-count plain' }, list.length) : null], h('div', { class: 'set-card' },
         list.length ? list.map(item)
           : h('div', { class: 'set-row' }, h('span', { class: 'set-sub' }, '아직 친구가 없어요'),
-            h('button', { type: 'button', class: 'btn sm', onclick: () => setFriendTab('add') }, '친구 신청')))),
+            h('button', { type: 'button', class: 'btn sm', onclick: () => openFriends('add') }, '친구 신청')))),
       list.length ? h('p', { class: 'help fine f-note' }, '바꾼 이름은 나에게만 보여요') : null);
     return;
   }
@@ -1702,7 +1754,7 @@ export function initStudy(options) {
   });
   // 친구 목록은 공부 모드일 때 1분마다 (위쪽 버튼의 "공부 중" 숫자)
   setInterval(() => {
-    if (!document.hidden && (!$('#viewStudy')?.hidden || $('#friendsDialog')?.open)) loadFriends();
+    if (!document.hidden && (!$('#viewStudy')?.hidden || !$('#viewFriends')?.hidden || $('#friendsDialog')?.open)) loadFriends();
   }, 60000);
   tick();
   // 다른 기기에서 시작·끝낸 타이머 받아 오기: 처음, 창으로 돌아올 때, 보는 동안 20초마다

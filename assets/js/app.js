@@ -23,7 +23,7 @@ import {
 } from './groups.js';
 import { subjectPicker, taskSubjects, rememberSubject, customSubjects, setCustomSubjects, forgetSubject, addCustomSubject } from './subject-picker.js';
 import { initScrollbar } from './scrollbar.js';
-import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, handleKey as studyKey, loadStudy, openFriends, stopFromNotice } from './study.js';
+import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, handleKey as studyKey, loadStudy, openFriends, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
 
 const SYNC_INTERVAL = 30000;
 
@@ -42,7 +42,10 @@ const ui = {
   kind: 'assignment',
   etcType: null,                                   // 기타 일정의 종류 id
   etcEdit: null,                                   // 기타 종류 추가 · 수정 중 { id|null, name, color }
+  screen: null,                                    // 'friends' | 'settings' | null (일정 · 공부)
+  settingsPage: null,                              // 설정 화면에서 열어 둔 항목 (null = 항목 고르는 첫 화면)
 };
+const SETTINGS_PAGES = { colors: '과목', lms: '학교 연동', push: '알림', widget: '위젯', device: '이 기기' };
 
 const isEmbedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
 if (isEmbedded) document.body.classList.add('embed');
@@ -195,7 +198,6 @@ function startDrag(e, grip) {
   if (from < 0 || rows.length < 2) return;
   e.preventDefault();
   grip.setPointerCapture(e.pointerId);
-  const body = $('#settings .settings-body');
   const items = rows.map(r => ({ el: r, top: r.offsetTop, h: r.offsetHeight }));
   const span = items[from].h;
   const listY = () => list.getBoundingClientRect().top;
@@ -218,12 +220,11 @@ function startDrag(e, grip) {
       it.el.style.transform = shift ? `translateY(${shift}px)` : '';
     });
   };
-  // 칸 끝에 가까우면 설정 본문을 저절로 스크롤
+  // 화면 위 · 아래 끝에 가까우면 저절로 스크롤 (설정은 이제 창이 아니라 화면)
   const edge = () => {
     raf = 0;
-    const r = body.getBoundingClientRect();
-    const v = lastY < r.top + 48 ? -8 : lastY > r.bottom - 48 ? 8 : 0;
-    if (v) { body.scrollTop += v; layout(); raf = requestAnimationFrame(edge); }
+    const v = lastY < 120 ? -8 : lastY > window.innerHeight - 130 ? 8 : 0;
+    if (v) { window.scrollBy(0, v); layout(); raf = requestAnimationFrame(edge); }
   };
   const move = ev => { lastY = ev.clientY; layout(); if (!raf) raf = requestAnimationFrame(edge); };
   const end = () => {
@@ -764,10 +765,28 @@ let studyShown = false;
 const isStudying = () => state.prefs.mode === 'study' && !isCompact;
 const studyTab = () => (state.prefs.studyView === 'records' ? 'records' : 'today');
 // 지금 화면에 맞는 주소 해시: #list #calendar #study #records
-const curHash = () => (isStudying() ? (studyTab() === 'records' ? 'records' : 'study') : state.prefs.view);
+const curHash = () => ui.screen || (isStudying() ? (studyTab() === 'records' ? 'records' : 'study') : state.prefs.view);
 
+let friendsShown = false;
 function renderView() {
   const view = state.prefs.view;
+  // 친구 · 설정은 일정 · 공부와 따로 한 화면
+  const screen = ui.screen;
+  document.body.dataset.screen = screen || '';
+  $('#viewFriends').hidden = screen !== 'friends';
+  $('#settings').hidden = screen !== 'settings';
+  const here = screen || (isStudying() ? 'study' : 'plan');
+  $$('#tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.go === here ? 'page' : 'false'));
+  if (screen) {
+    document.body.classList.remove('study-mode', 'search-open');
+    $$('#modeBtn .ms-opt').forEach(o => { o.classList.remove('on'); o.setAttribute('aria-selected', 'false'); });
+    $('#timerChip').hidden = true;
+    renderScreenBar();
+    if (screen === 'friends') { if (!friendsShown) { friendsShown = true; onShowFriends(); } else renderFriendsScreen(); }
+    else friendsShown = false;
+    return;
+  }
+  friendsShown = false;
   // 왼쪽 위 버튼: 일정 ↔ 공부. 탭도 모드에 따라 목록·캘린더 / 오늘·기록
   const studying = isStudying();
   document.body.classList.toggle('study-mode', studying);
@@ -779,12 +798,9 @@ function renderView() {
     o.classList.toggle('on', on);
     o.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  $$('#tabbar button[data-go="plan"], #tabbar button[data-go="study"]').forEach(b => {
-    b.setAttribute('aria-current', b.dataset.go === (studying ? 'study' : 'plan') ? 'page' : 'false');
-  });
   $('#planViews').hidden = studying;
   $('#studyViews').hidden = !studying;
-  $('#btnFriends').hidden = !studying;
+  $('#btnFriends').hidden = false;
   $$('#planViews button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view ? 'true' : 'false'));
   $$('#studyViews button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === studyTab() ? 'true' : 'false'));
   $('#viewStudy').hidden = !studying;
@@ -836,11 +852,16 @@ function renderTimerChip() {
 function onTimer() {
   renderTimerChip();
   const t = timerSummary();
+  const fabTime = $('#fabTime');
+  if (fabTime && t) fabTime.textContent = t.text;
   document.title = t && !t.paused ? `${t.text} ${t.rest ? '휴식' : '집중'} · S-DAY` : 'S-DAY';
 }
 
 // v: list | calendar (일정) · study | today | records (공부)
 function setView(v) {
+  if (v === 'settings') { openSettings(); return; }
+  if (v === 'friends') { ui.screen = 'friends'; history.replaceState(null, '', '#friends'); renderView(); window.scrollTo(0, 0); return; }
+  ui.screen = null;
   const p = state.prefs;
   if (v === 'study' || v === 'today') { p.mode = 'study'; p.studyView = 'today'; }
   else if (v === 'records') { p.mode = 'study'; p.studyView = 'records'; }
@@ -1053,8 +1074,7 @@ async function loadFeedbackAdmin() {
   catch { fbAdmin = false; storage.del(FB_ADMIN_LOCAL); paintFeedbackDots(0); $('#feedbackAdmin').hidden = true; return; }
   fbAdmin = true; storage.set(FB_ADMIN_LOCAL, '1');
   paintFeedbackDots(r.unread);
-  const curTab = $('#setNav [aria-selected="true"]');
-  $('#feedbackAdmin').hidden = !($('#settings').open && curTab && curTab.dataset.tab === 'device');
+  $('#feedbackAdmin').hidden = !(settingsOpen() && ui.settingsPage === 'device');
   $('#fbCount').textContent = r.unread ? `${r.unread}개 새 글` : '';
   const list = $('#fbList');
   list.replaceChildren(...(r.items.length ? r.items.map(f => h('div', { class: `set-row stack fb-item${f.unread ? ' new' : ''}` },
@@ -1063,7 +1083,7 @@ async function loadFeedbackAdmin() {
     f.contact ? h('span', { class: 'set-sub' }, `연락처 ${f.contact}`) : null))
     : [h('div', { class: 'set-row' }, h('span', { class: 'set-sub' }, '아직 받은 피드백이 없어요'))]));
   // 목록을 열어 본 것으로 치고 읽음 처리 (설정의 이 기기 탭이 열려 있을 때만)
-  if (r.unread && $('#settings').open) api.feedbackRead(state.code).then(() => paintFeedbackDots(0)).catch(() => {});
+  if (r.unread && settingsOpen() && ui.settingsPage === 'device') api.feedbackRead(state.code).then(() => paintFeedbackDots(0)).catch(() => {});
 }
 function paintFeedbackDots(n) {
   $('#devNavDot').hidden = !n;
@@ -1560,25 +1580,39 @@ function deleteFromPanel() {
 let codeShown = false;
 const mask = c => `${c.slice(0, 5)}-•••••-•••••-${c.slice(-5)}`;
 
-// 설정은 탭으로 나눠 한 번에 한 묶음만
-function setSettingsTab(tab) {
-  tab = { cal: 'push', widget: 'device' }[tab] || tab;     // 예전 이름 (내 캘린더 · 위젯은 알림 · 이 기기 안으로 들어감)
-  if (!['lms', 'push', 'colors', 'device'].includes(tab)) tab = 'colors';
-  if (tab === 'colors') renderColors();
-  $$('#setNav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'));
-  $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== tab || (g.id === 'feedbackAdmin' && !fbAdmin); });
-  $('#settings .settings-body').scrollTop = 0;
+// 설정은 화면: 첫 화면은 항목 상자(2열), 항목을 누르면 그 항목만
+const normalizePage = tab => { tab = { cal: 'push' }[tab] || tab; return SETTINGS_PAGES[tab] ? tab : null; };
+function paintSettingsPage() {
+  const page = ui.settingsPage;
+  $('#setHome').hidden = !!page;
+  $('#setPages').hidden = !page;
+  $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== page || (g.id === 'feedbackAdmin' && !fbAdmin); });
+  if (page === 'colors') renderColors();
+  renderScreenBar();
+  window.scrollTo(0, 0);
 }
-function openSettings(tab = 'colors') {
+function openSettingsPage(page) { ui.settingsPage = normalizePage(page); paintSettingsPage(); }
+function renderScreenBar() {
+  const f = ui.screen === 'friends';
+  $('#screenTitle').textContent = f ? '친구' : (ui.settingsPage ? SETTINGS_PAGES[ui.settingsPage] : '설정');
+  $('#screenActions').hidden = !f;
+  $('#screenBack').hidden = f || !ui.settingsPage;
+}
+const settingsOpen = () => ui.screen === 'settings';
+function closeSettings() { setView(state.prefs.mode === 'study' ? studyTab() : state.prefs.view); }
+function openSettings(tab) {
   colorScope = undefined; groupEdit = null; colorOpen = null;
-  setSettingsTab(typeof tab === 'string' ? tab : 'colors');
+  ui.settingsPage = typeof tab === 'string' ? normalizePage(tab) : null;
   codeShown = false;
   $('#codeText').value = mask(state.code);
   $('#btnShowCode').textContent = '보기';
   ['#feedMsg', '#tokenMsg', '#kcuMsg', '#lmsMsg', '#importMsg', '#copyMsg'].forEach(s => { $(s).textContent = ''; });
   $('#pushMsg').textContent = ''; tokenEditing = false; kcuEditing = false;
   renderLms(); renderPush(); applyTheme(); prepareCanvasSettings();
-  $('#settings').showModal();
+  ui.screen = 'settings';
+  history.replaceState(null, '', '#settings');
+  renderView();
+  paintSettingsPage();
   loadLms(); loadPush(); loadCalendar(); loadWidget(); loadFeedbackAdmin();
 }
 
@@ -1731,7 +1765,7 @@ let groupsRaf = 0;
 onGroupsChange(err => {
   if (err) { toast(errText(err)); return; }
   if (groupsRaf) return;
-  groupsRaf = requestAnimationFrame(() => { groupsRaf = 0; if (!state.code) return; renderAll(); if ($('#settings').open) renderColors(); });
+  groupsRaf = requestAnimationFrame(() => { groupsRaf = 0; if (!state.code) return; renderAll(); if (settingsOpen() && ui.settingsPage === 'colors') renderColors(); });
 });
 
 /* ───── 이벤트 연결 ───── */
@@ -1773,12 +1807,12 @@ function bind() {
   });
   $$('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   $$('#modeBtn .ms-opt').forEach(o => o.addEventListener('click', () => { if ((o.dataset.m === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }));
-  $('#btnFriends').addEventListener('click', openFriends);
+  $('#btnFriends').addEventListener('click', () => setView('friends'));
   // 폰 아래 탭바: 일정 · 공부는 위쪽 탭과 같은 동작
   $$('#tabbar button').forEach(b => b.addEventListener('click', () => {
     const go = b.dataset.go;
     if (go === 'plan' || go === 'study') { if ((go === 'study') !== (state.prefs.mode === 'study')) toggleMode(); }
-    else if (go === 'friends') openFriends();
+    else if (go === 'friends') setView('friends');
     else openSettings();
   }));
   initSwipe();
@@ -1824,7 +1858,10 @@ function bind() {
   $('#btnSearch').addEventListener('click', openSearch);
   $('#searchClose').addEventListener('click', closeSearch);
   $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
-  $$('#setNav button').forEach(b => b.addEventListener('click', () => setSettingsTab(b.dataset.tab)));
+  $$('#setHome .set-tile').forEach(b => b.addEventListener('click', () => openSettingsPage(b.dataset.page)));
+  $('#screenBack').addEventListener('click', () => { ui.settingsPage = null; paintSettingsPage(); });
+  $('#btnFriendAdd').addEventListener('click', () => openFriends('add'));
+  $('#btnFriendMe').addEventListener('click', () => openFriends('me'));
   const presetDay = () => (state.prefs.view === 'calendar' ? ui.selectedDay : null);
   $('#btnNew').addEventListener('click', () => openPanel(null, presetDay(), 'assignment'));
   $$('#kindPicker button').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind, { isNew: !ui.editingId })));
@@ -1873,13 +1910,13 @@ function bind() {
     startFor(t);
   });
   $('#timerChip').addEventListener('click', () => setView('study'));
+  $('#timerFab').addEventListener('click', e => { if (e.target.closest('[data-fab="open"]')) setView('study'); });
   $('#panelSave').addEventListener('click', savePanel);
   $('#panelDelete').addEventListener('click', deleteFromPanel);
   ['#fTitle', '#fLocation'].forEach(s =>
     $(s).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); savePanel(); } }));
 
   // 설정
-  $('#settingsClose').addEventListener('click', () => $('#settings').close());
   $('#colorScope').addEventListener('change', e => { colorScope = e.target.value; renderColors(); });
   $('#sdClose').addEventListener('click', () => $('#subjectDialog').close());
   $('#subjectDialog').addEventListener('close', () => { colorOpen = null; });
@@ -1997,7 +2034,7 @@ function bind() {
   });
   $('#btnExport').addEventListener('click', () => copyText(exportBackup(), $('#importText'), $('#importMsg'), $('#btnExport')));
   armTwice($('#btnDisconnect'), '이 기기 연결 해제', '한 번 더 누르면 해제돼요', () => {
-    $('#settings').close();
+    closeSettings();
     const code = state.code;
     disablePush(code).catch(() => {});   // 이 기기 알림도 함께 끔
     push.subscribed = false;
@@ -2029,7 +2066,7 @@ function bind() {
     try {
       const items = parseCanvasData(await file.text());
       msg.className = 'msg'; msg.textContent = '';
-      $('#settings').close();
+      closeSettings();
       showImport(items);
     } catch (err) {
       msg.className = 'msg err';
@@ -2068,7 +2105,7 @@ function bind() {
     if (e.key === 'Escape' && !$('#panel').hidden) { closePanel(); return; }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!$('#panel').hidden || $('#settings').open) return;
+    if (!$('#panel').hidden || ui.screen) return;
     if ($('#friendsDialog').open || $('#noticesDialog').open) return;
     if (isStudying() && studyKey(e)) return;
     if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openPanel(null, null, 'assignment'); }
@@ -2169,6 +2206,7 @@ initStudy({ toast, openTask: t => openPanel(t), onTimer });
 renderAll();
 if (state.code) { pull(); loadLms(); loadColors(); if (storage.get(FB_ADMIN_LOCAL) === '1') loadFeedbackAdmin(); }
 openTaskFromHash();
+if (hashView === 'friends' && state.code) setView('friends');
 
 setInterval(() => {
   if (!state.code) return;
