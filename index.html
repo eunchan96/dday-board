@@ -42,25 +42,26 @@
 <!-- 연결 화면 -->
 <main class="connect" id="viewConnect" hidden>
   <div class="connect-sheet">
-    <h1 class="connect-title">S-DAY</h1>
-    <p class="connect-lead">스마트캠퍼스 과제와 직접 적은 과제를 마감 순으로 한곳에 모아 봐요. 보드 코드 하나로 PC, 폰, 노션 어디서든 같은 보드가 열려요.</p>
+    <div class="connect-brand">
+      <i class="brand-mark" aria-hidden="true"></i>
+      <h1 class="connect-title">S-DAY</h1>
+    </div>
+    <p class="connect-lead">과제 · 시험 마감과 공부 시간을 한곳에서.<br>보드 코드 하나로 PC, 폰, 노션 어디서든 같은 보드가 열려요.</p>
 
-    <section class="connect-block">
-      <h2>처음 써요</h2>
-      <p>새 보드를 만들면 보드 코드가 나와요. 다른 기기에서 그 코드를 입력하면 같은 과제가 보여요.</p>
-      <button class="btn primary" id="btnCreate">새 보드 만들기</button>
-      <p class="msg" id="createMsg" role="status"></p>
-    </section>
-
-    <section class="connect-block">
-      <h2>이미 보드가 있어요</h2>
-      <label class="field">
+    <section class="connect-card" aria-label="보드 열기">
+      <label class="connect-field">
         <span>보드 코드</span>
-        <input type="text" id="inCode" class="code-input" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" autocapitalize="characters">
+        <input type="text" id="inCode" class="code-input" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" inputmode="text" enterkeyhint="go">
       </label>
-      <button class="btn" id="btnConnect">보드 열기</button>
       <p class="msg" id="connectMsg" role="status"></p>
+      <button class="btn primary big" id="btnConnect">보드 열기</button>
     </section>
+
+    <div class="connect-or" aria-hidden="true"><span>처음이라면</span></div>
+
+    <button class="btn big connect-create" id="btnCreate">새 보드 만들기</button>
+    <p class="msg" id="createMsg" role="status"></p>
+    <p class="connect-note">새 보드를 만들면 보드 코드가 나와요. 다른 기기에서 그 코드를 입력하면 같은 과제가 보여요.</p>
   </div>
 </main>
 
