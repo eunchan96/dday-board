@@ -54,6 +54,7 @@ export const api = {
   calendarStatus: code => rpc('dday_calendar_status', { p_code: code }),
   widgetKey: code => rpc('dday_widget_key', { p_code: code }),
   widgetStatus: code => rpc('dday_widget_status', { p_code: code }),
+  feedback: (code, kind, message, contact, ua) => rpc('dday_feedback', { p_code: code, p_kind: kind, p_message: message, p_contact: contact, p_ua: ua }),
   timerKey: code => rpc('dday_timer_key', { p_code: code }),
   timerKeyStatus: code => rpc('dday_timer_key_status', { p_code: code }),
   pushSubscribe: (code, sub, leads) => rpc('dday_push_subscribe', { p_code: code, p_sub: sub, p_leads: leads }),
@@ -113,6 +114,9 @@ export function errText(e) {
     case 'push_failed': return '알림 서버가 응답하지 않아요. 잠시 후 다시 시도해 주세요';
     case 'too_many_devices': return '보드 하나에 알림 기기는 20대까지 연결돼요';
     case 'invalid_subscription': return '이 브라우저의 알림 정보를 읽지 못했어요';
+    case 'invalid_feedback': return '내용을 적어 주세요 (2000자까지)';
+    case 'feedback_too_fast': return '방금 보내셨어요. 잠시 후 다시 보내 주세요';
+    case 'feedback_too_many': return '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요';
     case 'invalid_session': return '공부 기록 시간이 맞지 않아요';
     case 'too_many_sessions': return '공부 기록이 너무 많아요';
     case 'invalid_plan': return '계획 내용을 다시 확인해 주세요';

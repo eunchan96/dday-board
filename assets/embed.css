@@ -18,6 +18,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* display를 준 요소(.tm-panel 등)도 hidden이면 숨김 */
 html, body { margin: 0; background: var(--bg); }
 body {
   color: var(--ink); font: 14px/1.4 'SUIT Variable', 'SUIT', 'Pretendard', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;

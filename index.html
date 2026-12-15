@@ -141,9 +141,14 @@
 
   <footer class="statusbar">
     <span class="status" id="status" role="status"></span>
-    <button class="btn icon ghost sync-btn" id="btnSync" title="새로 불러오기 (스마트캠퍼스 포함)" aria-label="새로 불러오기">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
-    </button>
+    <span class="status-end">
+      <button class="btn sm ghost feedback-btn" id="btnFeedback" type="button" title="의견 · 불편한 점 보내기">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>피드백
+      </button>
+      <button class="btn icon ghost sync-btn" id="btnSync" title="새로 불러오기 (스마트캠퍼스 포함)" aria-label="새로 불러오기">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.5V7h-3.5"/></svg>
+      </button>
+    </span>
   </footer>
 </div>
 
@@ -574,6 +579,28 @@
   </nav>
   <div class="settings-body friends-body" id="friendsBody"></div>
   </div>
+</dialog>
+
+<!-- 피드백 -->
+<dialog class="settings small" id="feedbackDialog" aria-labelledby="feedbackTitle">
+  <header class="panel-head">
+    <h2 id="feedbackTitle">피드백</h2>
+    <button class="btn icon ghost" id="feedbackClose" aria-label="닫기">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+    </button>
+  </header>
+  <form class="settings-body" id="feedbackForm" autocomplete="off">
+    <div class="segmented" id="feedbackKind" role="radiogroup" aria-label="종류">
+      <button type="button" role="radio" data-kind="bug">불편해요</button>
+      <button type="button" role="radio" data-kind="idea">이런 게 있으면</button>
+      <button type="button" role="radio" data-kind="etc">기타</button>
+    </div>
+    <textarea id="feedbackText" rows="5" maxlength="2000" placeholder="쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요" aria-label="내용"></textarea>
+    <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 연락처 (선택)" aria-label="연락처 (선택)">
+    <p class="help fine">보드 코드는 보내지지 않아요. 보낸 글은 개발자만 볼 수 있어요.</p>
+    <p class="msg" id="feedbackMsg" role="status"></p>
+  </form>
+  <footer class="panel-foot"><button class="btn primary" id="feedbackSend" type="submit" form="feedbackForm">보내기</button></footer>
 </dialog>
 
 <!-- 새 보드 코드 안내 -->

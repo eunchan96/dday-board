@@ -285,9 +285,10 @@ function paintTimer() {
 
 // 시작 전에 고르는 값 (상태가 새로 바뀔 때만 서버 값으로 다시 맞춤)
 let selMode = 'p25', selSubject = '', selFor = -1;
-const MODE_ITEMS = [{ v: 'p25', t: '뽀모도로 25분' }, { v: 'p50', t: '뽀모도로 50분' }, { v: 'watch', t: '스톱워치' }];
+const MODE_ITEMS = [{ v: 'watch', t: '스톱워치' }, { v: 'p25', t: '뽀모도로 25분' }, { v: 'p50', t: '뽀모도로 50분' }];
 let closeMenu = () => {};
-document.addEventListener('click', e => { if (!e.target.closest('.tm-chips, .tm-panel')) closeMenu(); });
+// 칩을 누르면 그 안의 글자 요소가 새로 그려져 e.target이 떨어져 나가므로, 누른 경로로 안쪽인지 판단
+document.addEventListener('click', e => { if (!e.composedPath().some(n => n.classList && (n.classList.contains('tm-chips') || n.classList.contains('tm-panel')))) closeMenu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 
 // 눌러서 고르는 작은 목록 (브라우저 기본 드롭다운 대신). 작은 블록에서 잘리지 않게 아래로 펼침

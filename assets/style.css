@@ -2434,3 +2434,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .submission .sub-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .submission .sub-open { font-size: 12.5px; font-weight: 650; color: var(--pen); text-decoration: none; }
 .submission .sub-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 하단 오른쪽: 피드백 · 새로고침 */
+.status-end { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.feedback-btn { gap: 6px; height: 32px; padding: 0 10px; font-size: 13px; }
+.feedback-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#feedbackForm { gap: 12px; }
+#feedbackForm textarea { resize: vertical; min-height: 110px; }
