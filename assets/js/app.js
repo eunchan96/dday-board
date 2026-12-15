@@ -1038,6 +1038,10 @@ async function loadWidget() {
   $('#widgetBox').hidden = !saved;
   if (saved) $('#widgetUrl').value = saved;
   for (const b of $('#iosCopy').querySelectorAll('button')) b.disabled = !saved;
+  // 노션 임베드 주소: 위젯 열쇠를 그대로 쓰는 읽기 전용 화면
+  const key = saved && new URL(saved).searchParams.get('k');
+  $('#embedBox').hidden = !key;
+  if (key) $('#embedUrl').value = new URL(`embed?key=${encodeURIComponent(key)}`, location.href).href;
   $('#widgetSub').textContent = widgetExists
     ? (saved ? '폰에서 이 주소를 쓰면 돼요' : '만든 주소가 있어요 · 다시 보려면 새로 만들기')
     : '오늘 공부 · 타이머 · 일정 · 캘린더 위젯';
@@ -1739,6 +1743,7 @@ function bind() {
   $('#btnCalKey').addEventListener('click', makeCalendarKey);
   $('#btnCalCopy').addEventListener('click', () => copyText($('#calUrl').value, $('#calUrl'), $('#calMsg'), $('#btnCalCopy')));
   $('#btnWidgetKey').addEventListener('click', makeWidgetKey);
+  $('#btnEmbedCopy').addEventListener('click', () => copyText($('#embedUrl').value, $('#embedUrl'), $('#widgetMsg'), $('#btnEmbedCopy')));
   $('#btnWidgetCopy').addEventListener('click', () => copyText($('#widgetUrl').value, $('#widgetUrl'), $('#widgetMsg'), $('#btnWidgetCopy')));
   try { const v = storage.get('ddayboard.iosOpacity'); if (v) $('#iosOpacity').value = v; } catch { /* 무시 */ }
   $('#iosOpacity').addEventListener('change', e => { try { storage.set('ddayboard.iosOpacity', e.target.value); } catch { /* 무시 */ } });

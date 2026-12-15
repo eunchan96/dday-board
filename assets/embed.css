@@ -1,0 +1,63 @@
+/* 노션 임베드 전용 (읽기 전용 · 좁은 블록 폭).
+   노션은 iframe에 밝기를 알려 주지 않아서 브라우저 밝기를 따르고, ?theme=light|dark로 고정할 수 있다. */
+:root {
+  --bg: #FFFFFF; --ink: #37352F; --sub: #787774; --faint: #A5A29B; --rule: #EDECE9;
+  --today: #2383E2; --red: #E03E3E; --sun: #E03E3E; --sat: #2383E2; --cell: #F7F6F3;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #191919; --ink: #E6E5E3; --sub: #9B9A97; --faint: #6F6E6B; --rule: #2F2F2F;
+    --today: #5BA4F0; --red: #FF7369; --sun: #FF7369; --sat: #5BA4F0; --cell: #202020;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #191919; --ink: #E6E5E3; --sub: #9B9A97; --faint: #6F6E6B; --rule: #2F2F2F;
+  --today: #5BA4F0; --red: #FF7369; --sun: #FF7369; --sat: #5BA4F0; --cell: #202020;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body {
+  color: var(--ink); font: 14px/1.4 'SUIT Variable', 'SUIT', 'Pretendard', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+#root { padding: 6px 4px 8px; min-width: 0; }
+.msg { margin: 18px 6px; color: var(--sub); text-align: center; font-size: 13px; }
+
+/* 목록 */
+.day { display: grid; grid-template-columns: 44px 1fr; align-items: start; padding: 5px 4px; }
+.day + .day { border-top: 1px solid var(--rule); }
+.dh { font-weight: 700; display: flex; gap: 4px; align-items: baseline; padding-top: 1px; }
+.dh small { color: var(--faint); font-weight: 500; font-size: 12px; }
+.dh.today { color: var(--today); }
+.dh.sun { color: var(--sun); }
+.items { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; min-width: 0; }
+.it { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.bar { flex: none; width: 3.5px; height: 17px; border-radius: 2px; background: var(--c); }
+.nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.it.miss .nm, .it.miss .dd { color: var(--red); }
+.dd { flex: none; font-size: 12px; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
+.none { color: var(--faint); font-weight: 500; }
+.more { margin: 4px 6px 0; color: var(--faint); font-size: 12px; }
+
+/* 캘린더 */
+.cal-h { text-align: center; font-weight: 700; padding: 2px 0 6px; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
+.dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--faint); padding-bottom: 2px; }
+.dow.s0 { color: var(--sun); } .dow.s6 { color: var(--sat); }
+.cell { min-height: 46px; padding: 2px 1px; background: var(--cell); border-radius: 4px; min-width: 0; overflow: hidden; }
+.cell.out { background: transparent; opacity: .45; }
+.cell .n { display: block; text-align: center; font-size: 11px; font-weight: 600; margin-bottom: 1px; }
+.cell.s0 .n { color: var(--sun); } .cell.s6 .n { color: var(--sat); }
+.cell.today .n { color: #fff; background: var(--today); width: 18px; height: 18px; line-height: 18px; border-radius: 9px; margin: 0 auto 1px; }
+.ev { display: block; font-size: 10px; line-height: 12px; padding: 0 2px; margin-top: 1px; border-left: 2.5px solid var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev.done { text-decoration: line-through; opacity: .5; }
+.dots { display: none; }
+@media (max-width: 300px) {
+  .ev { display: none; }
+  .dots { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; }
+  .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+  .cell { min-height: 34px; }
+}

@@ -7,6 +7,10 @@
     {
       "source": "/.well-known/oauth-authorization-server",
       "destination": "/api/mcp-oauth/metadata"
+    },
+    {
+      "source": "/embed",
+      "destination": "/embed.html"
     }
   ]
 }
