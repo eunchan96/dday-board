@@ -384,8 +384,17 @@
           <button class="btn sm" id="btnWidgetCopy">복사</button>
         </div>
         <div class="set-row" id="embedBox" hidden>
-          <div class="set-text"><b>노션 임베드 주소</b><span class="set-sub">노션에서 /embed로 붙여 넣어요 · 끝에 &amp;view=calendar는 캘린더 · &amp;view=study는 타이머와 오늘 공부 기록 · &amp;theme=dark는 어둡게 고정</span><input type="text" id="embedUrl" class="url-plain" readonly aria-label="노션 임베드 주소"></div>
+          <div class="set-text"><b>노션 임베드 주소</b><span class="set-sub">노션에서 /embed로 붙여 넣어요 · 끝에 &amp;view=calendar는 캘린더 · &amp;view=record는 오늘 공부 타임라인 · &amp;theme=dark는 어둡게 고정</span><input type="text" id="embedUrl" class="url-plain" readonly aria-label="노션 임베드 주소"></div>
           <button class="btn sm" id="btnEmbedCopy">복사</button>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><b>노션 타이머 주소 <button type="button" class="info-btn" aria-controls="infoTimer" aria-expanded="false" aria-label="타이머 주소 설명" title="설명">i</button></b><span class="set-sub" id="timerSub">노션에서 공부 타이머를 켜고 꺼요</span></div>
+          <button class="btn sm" id="btnTimerKey">주소 만들기</button>
+        </div>
+        <p class="info-text in-card" id="infoTimer" hidden>위 주소들과 달리 이 주소를 아는 사람은 타이머를 켜고 끄고 공부 기록을 남길 수 있어요. 노션 페이지를 다른 사람과 공유할 때 조심하세요. 새로 만들면 이전 주소는 막혀요.</p>
+        <div class="set-row" id="timerBox" hidden>
+          <div class="set-text"><b>타이머 주소</b><input type="text" id="timerUrl" class="url-plain" readonly aria-label="노션 타이머 주소"></div>
+          <button class="btn sm" id="btnTimerCopy">복사</button>
         </div>
         <p class="msg pad" id="widgetMsg" role="status"></p>
         <details class="set-more" id="iosMore">

@@ -1,10 +1,11 @@
-// 노션 임베드: /embed?key=<위젯 열쇠>[&view=list|calendar|study][&theme=light|dark]
-// 폰 위젯과 같은 읽기 전용 주소(위젯 열쇠)로 다가오는 일정만 보여 준다. 열쇠는 위젯과 같아서 새로 만들면 막힌다.
-import { WIDGET_URL } from './api.js';
+// 노션 임베드: /embed?key=<열쇠>[&view=list|calendar|record|timer][&theme=light|dark]
+//  list(기본) · calendar · record(오늘 공부 타임라인): 폰 위젯과 같은 읽기 전용 위젯 열쇠. 새로 만들면 막힌다
+//  timer: 타이머를 켜고 끄는 별도의 타이머 열쇠 (설정 → 위젯에서 따로 만듦)
+import { WIDGET_URL, rpc } from './api.js';
 
 const q = new URLSearchParams(location.search);
 const KEY = (q.get('key') || q.get('k') || '').trim();
-const VIEW = ['calendar', 'study'].includes(q.get('view')) ? q.get('view') : 'list';
+const VIEW = ['calendar', 'record', 'timer'].includes(q.get('view')) ? q.get('view') : 'list';
 if (q.get('theme') === 'light' || q.get('theme') === 'dark') document.documentElement.dataset.theme = q.get('theme');
 
 const root = document.getElementById('root');
@@ -96,88 +97,224 @@ function renderCalendar(d) {
 }
 
 
-/* ───── 공부: 타이머 + 오늘 기록 ───── */
+/* ───── 일간 기록: 공부 탭의 타임라인 (읽기 전용) ───── */
+const DAY_SHIFT = 5 * 3600e3;                       // 공부 하루는 새벽 5시에 바뀜 (앱 · 서버와 같은 기준)
 const MODES = { watch: null, p25: { focus: 25, rest: 5 }, p50: { focus: 50, rest: 10 } };
-let tick = null;
 const spent = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? (m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`) : `${m}분`; };
 const clock = iso => { const x = new Date(iso); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
 const hms = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? `${h}:` : '') + `${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
-const STUDY_FALLBACK = '#7FA2EE';
+const subjColor = c => (c && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : 'var(--faint)');
 
-// 지금 공부 중인 타이머: { label, color, rest, text(now), focusSec(now) } 또는 null
-function liveTimer(d) {
-  const t = d.study && d.study.timer;
-  if (!t || t.phase === 'idle' || !t.running || !t.segStart) return null;
-  const mode = MODES[t.mode], rest = t.phase === 'rest';
-  const base = (t.acc || 0), start = t.segStart;
-  const len = mode ? (rest ? mode.rest : mode.focus) * 60e3 : 0;
-  return {
-    rest,
-    label: rest ? '쉬는 시간' : (t.label || t.subject || '공부 중'),
-    color: rest ? null : (d.study.timerColor || null),
-    over: now => !!mode && base + now - start >= len,        // 이미 끝남 (앱을 열면 정리됨)
-    text: now => hms(mode ? len - (base + now - start) : base + now - start),
-    focusSec: now => (rest ? 0 : Math.floor((base + now - start) / 1000)),
-  };
-}
-
-function renderStudy(d) {
-  clearInterval(tick);
+let recData = null;
+function renderRecord(d) {
+  recData = d;
   const st = d.study || {};
-  const sessions = st.sessions || [];
-  const lt = liveTimer(d);
+  const now = new Date();
+  const t = st.timer;
+  const liveOn = !!(t && t.phase === 'focus' && t.running && t.segStart && t.sessStart);
+  const segs = (st.sessions || []).map(s => ({ a: new Date(s.start), b: new Date(s.end), c: s.c, name: s.subject || '과목 없음', sec: s.seconds }));
+  if (liveOn) segs.push({ a: new Date(t.sessStart), b: now, c: st.timerColor, name: t.label || t.subject || '공부 중', live: true });
+  const liveSec = liveOn ? Math.floor(((t.acc || 0) + now.getTime() - t.segStart) / 1000) : 0;
+  const sec = (st.today || 0) + liveSec;
   const goal = st.goal || 0;
 
-  const timer = el('div', 'timer');
-  const tl = el('span', 'tl'), tt = el('span', 'tt');
-  timer.append(el('i', 'dot'), tl, tt);
-  const total = el('p', 'total'), fill = el('i');
-  const bar = el('div', 'goal'); bar.append(fill);
-  const goalTxt = el('span', 'goal-txt');
-  const head = el('div', 'thead'); head.append(total, goalTxt);
+  const total = el('p', 'total', spent(sec) || '0분');
+  const head = el('div', 'thead'); head.append(total, el('span', 'goal-txt', goal ? `목표 ${spent(goal)}` : ''));
+  const bar = el('div', 'goal'), fill = el('i'); fill.style.width = goal ? `${Math.min(100, sec / goal * 100)}%` : '0'; bar.append(fill);
 
-  // 과목별 합계 (오늘 끝낸 기록 기준)
-  const by = new Map();
-  for (const s of sessions) {
-    const k = s.subject || '과목 없음';
-    const cur = by.get(k) || { sec: 0, c: s.c };
-    cur.sec += s.seconds; by.set(k, cur);
+  // 타임라인: 기본 08시 ~ 다음 날 02시, 기록이 있으면 넓힘 (공부 탭과 같음)
+  const sd = new Date(now.getTime() - DAY_SHIFT);
+  const mid = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate()).getTime();
+  const toH = x => (x.getTime() - mid) / 3.6e6;
+  const nowH = toH(now);
+  let lo = Math.min(8, Math.floor(nowH)), hi = Math.max(26, Math.floor(nowH) + 1);
+  for (const g of segs) { lo = Math.min(lo, Math.floor(toH(g.a))); hi = Math.max(hi, Math.ceil(toH(g.b))); }
+  lo = Math.max(5, lo); hi = Math.min(29, hi);
+  const ol = el('ol', 'timeline');
+  for (let hr = lo; hr < hi; hr++) {
+    const row = el('li', 'tl-row' + (hr % 6 === 0 ? ' dash' : ''));
+    const track = el('span', 'tl-track');
+    for (const g of segs) {
+      const a = Math.max(toH(g.a), hr), b = Math.min(toH(g.b), hr + 1);
+      if (b <= a || (b - a < 1 / 60 && !g.live)) continue;
+      const i = el('i', 'tl-seg' + (g.live ? ' live' : ''));
+      i.style.cssText = `--c:${subjColor(g.c)};left:${(a - hr) * 100}%;width:${Math.max(2.5, (b - a) * 100)}%`;
+      i.title = `${g.name} · ${clock(g.a)}–${clock(g.b)}`;
+      track.append(i);
+    }
+    if (nowH >= hr && nowH < hr + 1) { const n = el('b', 'tl-now'); n.style.left = `${(nowH - hr) * 100}%`; track.append(n); }
+    row.append(el('span', 'tl-h', hr < 24 ? String(hr) : pad(hr - 24)), track);
+    ol.append(row);
   }
+
+  // 과목별 합계
+  const by = new Map();
+  for (const g of segs) { const cur = by.get(g.name) || { sec: 0, c: g.c }; cur.sec += g.live ? Math.floor((g.b - g.a) / 1000) : g.sec; by.set(g.name, cur); }
   const subs = el('ul', 'subs');
-  for (const [name, v] of [...by].sort((a, b) => b[1].sec - a[1].sec)) {
+  for (const [name, v] of [...by].sort((x, y) => y[1].sec - x[1].sec)) {
+    if (v.sec < 60) continue;
     const li = el('li', 'sub');
-    li.style.setProperty('--c', colorOf({ c: v.c || STUDY_FALLBACK }));
+    li.style.setProperty('--c', subjColor(v.c));
     li.append(el('span', 'bar'), el('span', 'nm', name), el('span', 'dd', spent(v.sec)));
     subs.append(li);
   }
-  const list = el('ul', 'recs');
-  for (const s of sessions) {
-    const li = el('li', 'rec');
-    li.style.setProperty('--c', colorOf({ c: s.c || STUDY_FALLBACK }));
-    li.append(el('span', 'bar'), el('span', 'rt', `${clock(s.start)}–${clock(s.end)}`), el('span', 'nm', s.subject || '과목 없음'), el('span', 'dd', spent(s.seconds)));
-    list.append(li);
-  }
   const frag = document.createDocumentFragment();
-  frag.append(timer, head, bar);
-  if (subs.children.length) frag.append(el('h3', 'sec', '과목별'), subs);
-  frag.append(el('h3', 'sec', '오늘 기록'), sessions.length ? list : el('p', 'msg', '아직 공부 기록이 없어요'));
+  frag.append(head, bar, ol);
+  if (subs.children.length) frag.append(subs);
   root.replaceChildren(frag);
+}
+setInterval(() => { if (VIEW === 'record' && recData) renderRecord(recData); }, 30e3);   // 지금 선과 공부 중 막대를 움직임
 
-  const paint = () => {
-    const now = Date.now();
-    const live = lt && !lt.over(now) ? lt : null;
-    timer.classList.toggle('on', !!live);
-    timer.classList.toggle('rest', !!(live && live.rest));
-    timer.style.setProperty('--c', colorOf({ c: (live && live.color) || STUDY_FALLBACK }));
-    tl.textContent = live ? live.label : '쉬는 중';
-    tt.textContent = live ? live.text(now) : '';
-    const sec = (st.today || 0) + (live ? live.focusSec(now) : 0);
-    total.textContent = spent(sec) || '0분';
-    goalTxt.textContent = goal ? `목표 ${spent(goal)}` : '';
-    fill.style.width = goal ? `${Math.min(100, sec / goal * 100)}%` : '0';
-  };
-  paint();
-  if (lt) tick = setInterval(paint, 1000);
+/* ───── 타이머: 켜고 끄기 (타이머 열쇠가 있어야 함) ───── */
+// 앱 공부 탭의 타이머와 같은 상태(보드의 study_timer)를 읽고 써서, 어디서 켜도 같은 타이머가 이어진다
+const MIN_SAVE = 60, WATCH_MAX = 12 * 3600e3;
+const NEW_TIMER = { mode: 'p25', phase: 'idle', running: false, segStart: null, acc: 0, sessStart: null, subject: '', taskId: null, planId: null, label: '', updatedAt: 0 };
+let tm = { ...NEW_TIMER }, subjects = {}, todaySec = 0, goalSec = 0, tmMsg = '', busy = false, tmReady = false;
+const isPomo = () => tm.mode !== 'watch';
+const lenOf = () => (isPomo() ? (tm.phase === 'rest' ? MODES[tm.mode].rest : MODES[tm.mode].focus) * 60e3 : WATCH_MAX);
+const elapsedOf = (now = Date.now()) => (tm.acc || 0) + (tm.running && tm.segStart ? now - tm.segStart : 0);
+const sessionId = ms => `tm-${Math.round(ms).toString(36)}`;
+const call = (fn, args) => rpc(fn, args);
+
+async function saveState() {
+  tm.updatedAt = Date.now();
+  try {
+    const r = await call('dday_svc_timer_set', { p_key: KEY, p_state: tm });
+    if (r && Number(r.updatedAt) > tm.updatedAt) tm = { ...NEW_TIMER, ...r };   // 다른 곳에서 더 늦게 바꿨으면 그쪽이 이김
+    return true;
+  } catch { tmMsg = '저장하지 못했어요. 잠시 후 다시 눌러 주세요'; return false; }
+}
+// 공부 하나를 기록 (같은 id는 한 번만 들어가서 앱과 겹쳐도 괜찮음). 1분 미만은 기록하지 않음
+async function saveSession(endMs, focusMs) {
+  const sec = Math.round(focusMs / 1000);
+  if (sec < MIN_SAVE) return { ok: true, sec };
+  const startMs = tm.sessStart || endMs - focusMs;
+  try {
+    await call('dday_svc_study_add', { p_key: KEY, p_session: {
+      id: sessionId(startMs), subject: tm.subject || '', taskId: tm.taskId || null, planId: tm.planId || null,
+      startedAt: new Date(startMs).toISOString(), endedAt: new Date(endMs).toISOString(), seconds: sec } });
+    return { ok: true, sec };
+  } catch (e) {
+    if (/invalid_session/.test(e.message)) return { ok: true, sec: 0 };   // 서버가 받지 않는 기록은 버림
+    tmMsg = '공부 기록을 저장하지 못했어요. 잠시 후 다시 눌러 주세요';
+    return { ok: false, sec };
+  }
+}
+const toIdle = () => Object.assign(tm, { phase: 'idle', running: false, segStart: null, acc: 0, sessStart: null });
+
+async function startTimer() {
+  if (busy || tm.phase !== 'idle') return;
+  busy = true; tmMsg = '';
+  const mode = document.getElementById('tmMode').value, subject = document.getElementById('tmSubject').value;
+  const now = Date.now();
+  Object.assign(tm, { mode, subject, label: '', taskId: null, planId: null, phase: 'focus', running: true, acc: 0, segStart: now, sessStart: now });
+  if (!(await saveState())) { toIdle(); tm.updatedAt = 0; }       // 못 올렸으면 시작하지 않은 걸로
+  busy = false; paintTimer();
+}
+async function stopTimer() {
+  if (busy || tm.phase === 'idle') return;
+  busy = true; tmMsg = '';
+  if (tm.phase === 'focus') {
+    const r = await saveSession(Date.now(), elapsedOf());
+    if (!r.ok) { busy = false; paintTimer(); return; }
+    tmMsg = r.sec >= MIN_SAVE ? `${spent(r.sec)} 기록했어요` : '1분이 안 돼서 기록하지 않았어요';
+    todaySec += r.sec >= MIN_SAVE ? r.sec : 0;
+  }
+  toIdle(); await saveState();
+  busy = false; paintTimer();
+}
+// 1초마다: 시간이 다 된 단계를 넘김 (창을 닫아 둔 사이 지난 단계도 끝 시각 기준으로 정리)
+async function advance() {
+  if (busy || tm.phase === 'idle' || !tm.running) return;
+  const now = Date.now();
+  let moved = false;
+  for (let guard = 0; guard < 4 && tm.running; guard++) {
+    const len = lenOf();
+    if (elapsedOf(now) < len) break;
+    const endMs = tm.segStart + (len - (tm.acc || 0));
+    if (tm.phase === 'focus') {
+      busy = true;
+      const r = await saveSession(endMs, len);
+      busy = false;
+      if (!r.ok) return paintTimer();
+      todaySec += r.sec >= MIN_SAVE ? r.sec : 0;
+      if (isPomo()) Object.assign(tm, { phase: 'rest', acc: 0, segStart: endMs, sessStart: null });
+      else toIdle();
+    } else toIdle();
+    moved = true;
+  }
+  if (moved) { await saveState(); paintTimer(); }
+}
+
+async function pollTimer() {
+  if (busy) return;
+  try {
+    const r = await call('dday_svc_timer', { p_key: KEY });
+    subjects = r.subjects || {}; goalSec = r.goal || 0;
+    const remote = r.timer && typeof r.timer === 'object' ? r.timer : null;
+    if (remote && Number(remote.updatedAt) > (tm.updatedAt || 0)) tm = { ...NEW_TIMER, ...remote };
+    // 오늘 시간은 서버가 센 것 + 이 창에서 방금 끝낸 것 (서버가 이미 센 뒤라면 서버 값이 맞음)
+    todaySec = r.today || 0;
+    tmReady = true; tmMsg = tmMsg === '불러오지 못했어요' ? '' : tmMsg;
+  } catch (e) {
+    if (/invalid_key/.test(e.message)) { note('타이머 주소가 바뀌었어요. 설정에서 타이머 주소를 다시 복사해 주세요'); tmReady = false; return; }
+    if (!tmReady) { note('불러오지 못했어요'); return; }
+  }
+  paintTimer();
+}
+
+let tmBuiltKey = null;
+// 상태가 바뀐 때만 다시 그림 (쉬는 중 고른 종류 · 과목이 15초 갱신에 되돌아가지 않게)
+function paintTimer() {
+  if (!tmReady) return;
+  const k = [tm.phase, tm.running, tm.updatedAt, tm.mode, tm.subject, Object.keys(subjects).join()].join('|');
+  if (k !== tmBuiltKey) { tmBuiltKey = k; buildTimer(); }
+  const m = document.getElementById('tmMsg'); if (m) m.textContent = tmMsg;
+  const now = Date.now();
+  const idle = tm.phase === 'idle';
+  const rest = tm.phase === 'rest';
+  const live = !idle && tm.running;
+  const shown = idle ? 0 : isPomo() ? Math.max(0, lenOf() - elapsedOf(now)) : elapsedOf(now);
+  const box = document.getElementById('tmBox');
+  box.classList.toggle('on', live);
+  box.classList.toggle('rest', rest);
+  box.style.setProperty('--c', subjColor(subjects[tm.subject]));
+  document.getElementById('tmTime').textContent = idle ? '' : hms(shown);
+  const focusSec = tm.phase === 'focus' && live ? Math.floor(elapsedOf(now) / 1000) : 0;
+  const sec = todaySec + focusSec;
+  document.getElementById('tmToday').textContent = `오늘 ${spent(sec) || '0분'}${goalSec ? ` · 목표 ${spent(goalSec)}` : ''}`;
+  const f = document.getElementById('tmFill'); f.style.width = goalSec ? `${Math.min(100, sec / goalSec * 100)}%` : '0';
+}
+function buildTimer() {
+  const idle = tm.phase === 'idle';
+  const box = el('div', 'tm'); box.id = 'tmBox';
+  const what = el('p', 'tm-what', idle ? '공부 타이머' : tm.phase === 'rest' ? '쉬는 시간' : (tm.label || tm.subject || '공부 중'));
+  const time = el('p', 'tm-time'); time.id = 'tmTime';
+  box.append(what, time);
+  if (idle) {
+    const mode = el('select', 'tm-sel'); mode.id = 'tmMode'; mode.setAttribute('aria-label', '타이머 종류');
+    for (const [v, t] of [['p25', '25분 집중 · 5분 휴식'], ['p50', '50분 집중 · 10분 휴식'], ['watch', '스톱워치']]) mode.append(new Option(t, v, false, v === tm.mode));
+    const sub = el('select', 'tm-sel'); sub.id = 'tmSubject'; sub.setAttribute('aria-label', '과목');
+    sub.append(new Option('과목 없음', '', false, !tm.subject));
+    for (const n of Object.keys(subjects).sort((a, b) => a.localeCompare(b, 'ko'))) sub.append(new Option(n, n, false, n === tm.subject));
+    const go = el('button', 'tm-btn go', '시작'); go.type = 'button'; go.onclick = startTimer;
+    const row = el('div', 'tm-row'); row.append(mode, sub);
+    box.append(row, go);
+  } else {
+    const stop = el('button', 'tm-btn', tm.phase === 'rest' ? '쉬는 시간 끝' : '끝내기'); stop.type = 'button'; stop.onclick = stopTimer;
+    box.append(stop);
+  }
+  const bar = el('div', 'goal'), fill = el('i'); fill.id = 'tmFill'; bar.append(fill);
+  const today = el('p', 'tm-today'); today.id = 'tmToday';
+  const msg = el('p', 'tm-msg'); msg.id = 'tmMsg'; msg.setAttribute('role', 'status');
+  root.replaceChildren(box, bar, today, msg);
+}
+function startTimerView() {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(KEY)) { note('타이머 주소가 아니에요 · 설정 → 위젯에서 타이머 주소를 만들어 복사해 주세요'); return; }
+  pollTimer();
+  setInterval(() => { advance(); paintTimer(); }, 1000);
+  setInterval(pollTimer, 15e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollTimer(); });
 }
 
 async function load() {
@@ -191,9 +328,12 @@ async function load() {
     if (!root.firstChild) note('불러오지 못했어요');   // 이미 보이던 게 있으면 그대로 둔다
     return;
   }
-  ({ calendar: renderCalendar, study: renderStudy, list: renderList })[VIEW](d);
+  ({ calendar: renderCalendar, record: renderRecord, list: renderList })[VIEW](d);
 }
 
-load();
-setInterval(load, 5 * 60e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+if (VIEW === 'timer') startTimerView();
+else {
+  load();
+  setInterval(load, 5 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}
