@@ -2651,3 +2651,38 @@ body[data-screen] #btnNew, body[data-screen] #timerChip, body[data-screen] #topT
 #settings .set-group + .set-group { margin-top: 0; }
 #settings .settings-body { display: flex; flex-direction: column; gap: 0; }
 #feedbackForm textarea { resize: vertical; min-height: 120px; }
+
+/* ═════ 설정 화면: KeepChat 설정처럼 — 회색 바탕 위에 둥근 흰 카드, 카드 위에 작은 묶음 이름 ═════ */
+body[data-screen="settings"] { background: var(--sheet-2); }
+body[data-screen="settings"] .topbar { background: var(--sheet); margin: 0 -20px; padding-left: 20px; padding-right: 20px; border-bottom: 1px solid var(--rule); }
+@media (max-width: 640px) { body[data-screen="settings"] .topbar { margin: 0 -14px; padding-left: 14px; padding-right: 14px; } }
+#settings.screen { padding-top: 10px; }
+
+/* 묶음 이름 */
+#settings .sec-head { margin: 22px 4px 8px; }
+#settings .sec-head h4 { font-size: 13px; font-weight: 650; color: var(--pencil); }
+
+/* 카드: 선 대신 옅은 그림자, 안의 줄은 구분선 없이 둥근 칸 */
+#settings .set-card {
+  border: 0; border-radius: 24px; background: var(--sheet); padding: 8px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(25, 31, 40, 0.04), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
+}
+#settings .set-card .set-row, #settings .set-card > details, #settings .set-card > details > .set-row { border-top: 0 !important; }
+#settings .set-card .set-row { border-radius: 16px; padding: 12px; }
+#settings .set-card > details { border-radius: 16px; }
+#settings .set-card .set-more > summary { padding: 14px 12px; border-radius: 16px; }
+#settings .set-card .set-more > summary:hover { background: var(--sheet-2); }
+#settings .set-card > .info-text.in-card { margin: 0 4px 6px; }
+
+/* 첫 화면 상자 */
+.set-tile {
+  border: 0; border-radius: 24px; padding: 18px; min-height: 124px;
+  box-shadow: 0 1px 2px rgba(25, 31, 40, 0.04), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
+}
+.set-tile:hover { background: var(--sheet); box-shadow: 0 2px 8px rgba(25, 31, 40, 0.08), 0 0 0 1px var(--rule); }
+.set-tile svg { box-sizing: content-box; width: 22px; height: 22px; padding: 9px; margin-bottom: 14px; border-radius: 50%; background: var(--pen-soft); }
+
+/* 버튼 · 입력: 둥글게 */
+#settings .btn { border-radius: 14px; }
+#settings .btn.sm { height: 34px; padding: 0 14px; }
+#settings input[type="text"], #settings input[type="password"], #settings textarea, #settings select.scope-select { border-radius: 14px; }
