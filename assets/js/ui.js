@@ -28,7 +28,7 @@ function onEsc(e, close) { if (e.key === 'Escape') { e.stopPropagation(); close(
 /* ───── 시트 / 목록 ─────
    options: [{ value, label, disabled }]
    한 개 고르기: onPick(value) 뒤에 닫힘 · 여러 개 고르기(multi): 누를 때마다 onPick(values), 완료로 닫음 */
-export function openChoice({ anchor, title = '', options, value, values = [], multi = false, onPick }) {
+export function openChoice({ anchor, title = '', options, value, values = [], multi = false, sheet, onPick }) {
   closeLayer();
   let selected = new Set(multi ? values : [value]);
   const list = h('div', { class: 'ch-list', role: 'listbox', 'aria-multiselectable': multi ? 'true' : 'false' });
@@ -50,7 +50,7 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
   }));
   paint();
 
-  const isSheet = phone();
+  const isSheet = !!(sheet ?? multi) && phone();     // 폰에서 여러 개 고르기만 시트, 나머지는 버튼 바로 아래 드롭다운
   const root = h('div', { class: isSheet ? 'sheet-root' : 'menu-root' });
   let panel;
   if (isSheet) {
@@ -69,13 +69,18 @@ export function openChoice({ anchor, title = '', options, value, values = [], mu
 
   if (!isSheet && anchor) {
     const r = anchor.getBoundingClientRect();
-    const w = Math.max(r.width, 200);
-    panel.style.minWidth = `${w}px`;
-    const mh = panel.offsetHeight;
-    let top = r.bottom + 6;
-    if (top + mh > innerHeight - 12 && r.top - mh - 6 > 12) top = r.top - mh - 6;
-    panel.style.top = `${Math.max(12, top)}px`;
-    panel.style.left = `${Math.min(Math.max(12, r.left), innerWidth - panel.offsetWidth - 12)}px`;
+    panel.style.minWidth = `${Math.max(r.width, 160)}px`;
+    panel.style.maxWidth = `${innerWidth - 24}px`;
+    const mh = panel.offsetHeight, mw = panel.offsetWidth;
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    const up = mh > below && above > below;                       // 아래 자리가 모자라면 위로
+    panel.style.maxHeight = `${Math.max(120, Math.min(mh, up ? above : below) - 6)}px`;
+    panel.style.top = up ? `${Math.max(12, r.top - Math.min(mh, above) - 6)}px` : `${r.bottom + 6}px`;
+    // 버튼 왼쪽에 맞추되, 화면 오른쪽을 넘으면 버튼 오른쪽 끝에 맞춤
+    let left = r.left;
+    if (left + mw > innerWidth - 12) left = r.right - mw;
+    panel.style.left = `${Math.min(Math.max(12, left), innerWidth - mw - 12)}px`;
+    panel.style.transformOrigin = `${up ? 'bottom' : 'top'} left`;
   }
 
   const away = e => { if (!isSheet && !panel.contains(e.target) && !(anchor && anchor.contains(e.target))) close(); };

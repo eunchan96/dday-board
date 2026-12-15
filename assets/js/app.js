@@ -727,7 +727,7 @@ function buildFilter(subjects, pendingAll, { icon = false, scope = false } = {})
   return h('div', { class: 'flt-bar' }, h('div', { class: 'flt-row' }, btn, icon || scope ? null : clear), pop);
 }
 document.addEventListener('pointerdown', e => {
-  if (fltOpen && !e.target.closest('.flt-bar')) { fltOpen = false; renderRail(); }
+  if (fltOpen && !e.target.closest('.flt-bar, #topTitle')) { fltOpen = false; renderRail(); }
 }, true);
 // 폰 ↔ 넓은 화면으로 바뀌면 필터 자리를 옮김
 for (const q of ['(max-width: 640px)', '(max-width: 960px)']) matchMedia(q).addEventListener('change', () => { fltOpen = false; renderRail(); });
@@ -879,7 +879,7 @@ function toggleMode() {
 }
 
 /* ───── 폰: 옆으로 밀어서 탭 넘기기 (목록 ⇔ 캘린더 ⇔ 공부 오늘 ⇔ 기록) ───── */
-const SWIPE_ORDER = ['list', 'calendar', 'study', 'records'];
+const SWIPE_ORDER = ['list', 'calendar'];     // 옆으로 밀기는 일정 ⇔ 캘린더만 (나머지는 아래 탭바로)
 function initSwipe() {
   let s = null;
   // 가로로 움직이는 것(입력 칸, 타임라인, 가로 스크롤, 창, 펼친 목록) 위에서 시작한 건 넘기기로 치지 않음

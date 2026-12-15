@@ -634,7 +634,9 @@ function build(root) {
     h('aside', { class: 'st-right', 'aria-label': '오늘 타임라인' }, el.dayHead, el.timeline, el.addBox.box, el.todaySubj));
 
   /* 기록 */
-  el.recModes = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': '기간' });
+  el.recModes = h('select', { class: 'goal-select', 'aria-label': '기간' },
+    [['week', '주간'], ['month', '월간'], ['year', '1년']].map(([k, l]) => h('option', { value: k }, l)));
+  el.recModes.addEventListener('change', () => { rec.mode = el.recModes.value; rec.anchor = rec.day ? new Date(`${rec.day}T00:00`) : studyDate(); renderRecords(); });
   el.recTitle = h('button', { type: 'button', class: 'rec-title', title: '이번 기간으로' });
   el.recPrev = h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': '이전' }, prevIcon());
   el.recNext = h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': '다음' }, nextIcon());
@@ -648,7 +650,7 @@ function build(root) {
   // 오른쪽 날짜 칸은 오늘 탭의 타임라인 칸과 같은 자리 · 같은 모양 (탭을 오가도 타임라인이 그대로)
   el.recRoot = h('div', { class: 'st-records' },
     h('div', { class: 'rec-left' },
-      h('div', { class: 'rec-bar' }, el.recModes, h('div', { class: 'rec-nav' }, el.recPrev, el.recTitle, el.recNext)),
+      h('div', { class: 'rec-bar' }, h('div', { class: 'rec-nav' }, el.recPrev, el.recTitle, el.recNext), el.recModes),
       el.recSummary,
       el.recMain),
     el.recDay);
@@ -1244,10 +1246,7 @@ function renderRecords() {
   // 1년(잔디)은 날짜별 합계만 쓰므로 기록을 더 불러오지 않음
   if (rec.mode !== 'year') ensureRange(p.start, p.end);
 
-  el.recModes.replaceChildren(...[['week', '주간'], ['month', '월간'], ['year', '1년']].map(([k, l]) => h('button', {
-    type: 'button', role: 'radio', 'aria-checked': rec.mode === k ? 'true' : 'false',
-    onclick: () => { rec.mode = k; rec.anchor = rec.day ? new Date(`${rec.day}T00:00`) : today; renderRecords(); },
-  }, l)));
+  el.recModes.value = rec.mode;
   el.recTitle.textContent = periodTitle(p);
   el.recNext.disabled = p.end > today;
 
@@ -1663,6 +1662,9 @@ function renderFriendsBody() {
     friendAction(async () => { study.profile = await api.studyNewCode(state.code); }, '새 코드를 만들었어요. 이전 코드로는 더 이상 신청할 수 없어요');
   });
   fill(body, msg,
+    group('닉네임', h('div', { class: 'set-card' },
+      h('div', { class: 'set-row stack' },
+        h('div', { class: 'inline-form' }, newNick, h('button', { type: 'button', class: 'btn', onclick: saveNick }, '바꾸기'))))),
     group('내 친구 코드', h('div', { class: 'set-card' },
       h('div', { class: 'set-row my-code' },
         h('b', { class: 'code' }, p.friendCode),
@@ -1679,9 +1681,6 @@ function renderFriendsBody() {
           },
         }, copyIcon(), '복사')),
       row('코드 새로 만들기', '이전 코드는 막혀요', newCodeBtn))),
-    group('닉네임', h('div', { class: 'set-card' },
-      h('div', { class: 'set-row stack' },
-        h('div', { class: 'inline-form' }, newNick, h('button', { type: 'button', class: 'btn', onclick: saveNick }, '바꾸기'))))),
     group('공개 설정', h('div', { class: 'set-card' },
       row('친구에게 공개', '끄면 랭킹에서 내가 안 보여요',
         h('input', {

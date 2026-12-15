@@ -2808,3 +2808,45 @@ body[data-screen="friends"] .topbar { background: var(--sheet); margin: 0 -20px;
     max-height: calc(100dvh - 150px - env(safe-area-inset-bottom)); overflow-y: auto; border-radius: 20px;
   }
 }
+
+
+/* ═════ 다듬기 2 ═════ */
+
+/* 드롭다운(버튼 바로 아래): 둥근 카드, 부드럽게 펼쳐짐 */
+.menu { border-radius: 16px; padding: 6px; transform-origin: top left; animation: menu-in 0.14s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+.menu .ch-opt { min-height: 42px; font-size: 14px; }
+.menu .ch-opt.on { background: var(--pen-soft); }
+@media (pointer: coarse) { .menu .ch-opt { min-height: 46px; font-size: 15px; } }
+
+/* 폰 필터 창: 제목 아래에 작게 (화면 전체를 덮지 않게) */
+@media (max-width: 640px) {
+  .flt-pop, .flt-pop.right, .flt-slot .flt-pop {
+    left: 12px; right: auto; width: min(340px, calc(100vw - 24px));
+    max-height: min(60dvh, 460px); border-radius: 18px;
+  }
+  .flt-list { max-height: 36dvh; }
+}
+
+/* 설정 · 친구 화면: 상단바와 첫 이름 사이 간격을 같게 */
+.screen, #settings.screen { padding-top: 16px; }
+#settings .set-group > h3 + .sec-head, #settings .set-group > .sec-head:first-child { margin-top: 0; }
+.friends-screen .set-group > .f-h:first-child, .friends-screen .set-group > .f-group-head:first-child { margin-top: 0; }
+
+/* 과목 목록: 줄 사이를 좁게 */
+#settings .set-card .color-row.set-row { min-height: 0; padding: 0; }
+#settings .cr-name { min-height: 50px; padding: 8px 12px; }
+#settings .cr-head { padding-right: 8px; }
+
+/* 피드백 */
+.fb-intro { margin: 2px 4px 18px; }
+.fb-intro b { display: block; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.fb-intro p { margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: var(--pencil); }
+.fb-field { display: flex; flex-direction: column; gap: 8px; }
+.fb-field > span { padding: 0 4px; font-size: 13px; font-weight: 650; color: var(--pencil); }
+.fb-form { gap: 18px; }
+
+/* 캘린더 · 기록 머리줄 */
+.cal-head .cal-today { min-height: 0; height: 30px; padding: 0 12px; font-size: 13px; }
+.rec-bar { justify-content: space-between; flex-wrap: nowrap; }
+.rec-bar button.cs-btn { flex: none; }

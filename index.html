@@ -294,6 +294,7 @@
   
       <section class="set-group" id="pushSection" data-tab="push">
         <h3>알림</h3>
+      <div class="sec-head"><h4>마감 알림</h4></div>
         <div class="set-card">
           <div class="set-row">
             <div class="set-text"><b>이 기기로 알림 받기</b><span class="set-sub" id="pushState"></span></div>
@@ -353,6 +354,7 @@
   
       <section class="set-group" data-tab="device">
         <h3>이 기기</h3>
+      <div class="sec-head"><h4>기본</h4></div>
         <div class="set-card">
           <div class="set-row">
             <div class="set-text"><b>화면</b><span class="set-sub">자동 = 기기 설정</span></div>
@@ -486,9 +488,17 @@
       </section>
   
       <section class="set-group" data-tab="feedback">
+      <div class="fb-intro">
+        <b>의견을 들려주세요</b>
+        <p>쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요. 읽고 반영할게요.</p>
+      </div>
       <form class="fb-form" id="feedbackForm" autocomplete="off">
-        <textarea id="feedbackText" rows="6" maxlength="2000" placeholder="쓰면서 불편했던 점이나 바라는 점을 편하게 적어 주세요" aria-label="내용"></textarea>
-        <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 연락처 (선택)" aria-label="연락처 (선택)">
+        <label class="fb-field"><span>내용</span>
+          <textarea id="feedbackText" rows="6" maxlength="2000" placeholder="예) 캘린더에서 지난달로 넘길 때 느려요"></textarea>
+        </label>
+        <label class="fb-field"><span>연락처 (선택)</span>
+          <input type="text" id="feedbackContact" maxlength="100" placeholder="답장 받을 이메일 · 카카오톡 아이디">
+        </label>
         <p class="msg" id="feedbackMsg" role="status"></p>
         <button class="btn primary big" id="feedbackSend" type="submit">보내기</button>
       </form>
