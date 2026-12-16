@@ -215,6 +215,12 @@ function phaseLength() {
 }
 
 export const timerActive = () => timer.phase !== 'idle';
+// 설정 첫 화면의 "내 보드" 카드: 닉네임 · 친구 코드 · 오늘 공부 · 연속 일수
+export function studySummary() {
+  const p = study.profile;
+  return { loaded: study.loaded, nickname: p?.nickname || '', friendCode: p?.friendCode || '',
+    today: todaySeconds(), streak: streak(dailyMap()) };
+}
 
 /* ───── 기기끼리 맞추기 ───── */
 let pushTimerT = null;
