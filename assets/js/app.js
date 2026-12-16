@@ -46,7 +46,7 @@ const ui = {
   screen: null,                                    // 'friends' | 'settings' | null (일정 · 공부)
   settingsPage: null,                              // 설정 화면에서 열어 둔 항목 (null = 항목 고르는 첫 화면)
 };
-const SETTINGS_PAGES = { colors: '과목', lms: '학교 연동', push: '알림', widget: '위젯', device: '이 기기', feedback: '피드백' };
+const SETTINGS_PAGES = { profile: '내 프로필', colors: '과목', lms: '학교 연동', push: '알림', widget: '위젯', device: '이 기기', feedback: '피드백' };
 const FRIEND_TITLES = { rank: '랭킹', list: '친구 목록', add: '친구 신청', me: '개인 설정' };
 
 const isEmbedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -1580,7 +1580,10 @@ function paintMe() {
   if (!$('#setMe') || $('#settings').hidden) return;     // 설정 화면이 열려 있을 때만
   const s = studySummary();
   const nick = s.nickname;
-  $('#meAv').textContent = nick ? [...nick][0] : 'S';
+  const letter = nick ? [...nick][0] : 'S';
+  $('#cardAv').textContent = letter;
+  $('#cardName').textContent = nick || '내 보드';
+  $('#meAv').textContent = letter;
   $('#meName').textContent = nick || '내 보드';
   $('#meSub').textContent = nick ? '내 프로필' : 'S-DAY 보드';
   $('#meNick').hidden = !!nick || !s.loaded;
@@ -1588,18 +1591,14 @@ function paintMe() {
   $('#meCode').textContent = !has ? '이 기기엔 코드가 없어요' : meShown ? state.code : mask(state.code);
   $('#meCodeShow').hidden = !has;
   $('#meCodeCopy').hidden = !has;
-  $('#meCodeShow').setAttribute('aria-label', meShown ? '보드 코드 숨기기' : '보드 코드 보기');
-  $('#meCodeShow').setAttribute('aria-pressed', meShown ? 'true' : 'false');
+  $('#meCodeShow').textContent = meShown ? '숨기기' : '보기';
   $('#meFriendRow').hidden = !s.friendCode;
   $('#meFriend').textContent = s.friendCode;
-  const l = state.lms, school = !!(l.connected || l.kcu);
-  const pushOn = pushSupport() === 'ok' && push.subscribed;
-  const chips = [[school ? '학교 연동됨' : '학교 미연동', school], [pushOn ? '알림 켜짐' : '알림 꺼짐', pushOn]];
-  if (s.loaded) {
-    chips.push([`오늘 ${fmtSpent(s.today)}`, s.today > 0]);
-    if (s.streak > 0) chips.push([`${s.streak}일 연속`, true]);
-  }
-  $('#meChips').replaceChildren(...chips.map(([text, on]) => h('span', { class: on ? 'me-chip on' : 'me-chip' }, text)));
+  const l = state.lms;
+  $('#meSchool').textContent = l.connected || l.kcu ? '연동됨' : '연동 안 됨';
+  $('#mePush').textContent = pushSupport() === 'ok' && push.subscribed ? `켜짐 · ${leadText(push.leads)}` : '꺼짐';
+  $('#meToday').textContent = s.loaded ? fmtSpent(s.today) : '불러오는 중…';
+  $('#meStreak').textContent = !s.loaded ? '불러오는 중…' : s.streak > 0 ? `${s.streak}일 연속` : '아직 없어요';
 }
 async function copyPlain(text, note) {
   let ok = false;
@@ -1613,6 +1612,7 @@ function paintSettingsPage() {
   const page = ui.settingsPage;
   $('#setHome').hidden = !!page;
   $('#setPages').hidden = !page;
+  if (page !== 'profile') hideMeCode();
   $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== page || (g.id === 'feedbackAdmin' && !fbAdmin); });
   if (page === 'colors') renderColors();
   renderScreenBar();
@@ -1882,6 +1882,7 @@ function bind() {
   $('#searchClose').addEventListener('click', closeSearch);
   $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
   $$('#setHome .set-tile').forEach(b => b.addEventListener('click', () => openSettingsPage(b.dataset.page)));
+  $('#setMe').addEventListener('click', () => openSettingsPage('profile'));
   $('#screenBack').addEventListener('click', () => {
     if (ui.screen === 'friends') setFriendTab('rank');
     else { ui.settingsPage = null; paintSettingsPage(); }

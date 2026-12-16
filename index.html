@@ -170,21 +170,11 @@
   <!-- 설정 (화면) -->
   <main class="screen set-screen" id="settings" hidden aria-label="설정">
     <div class="set-home" id="setHome">
-      <section class="set-me" id="setMe" aria-label="내 보드">
-        <div class="me-head">
-          <span class="me-av" id="meAv" aria-hidden="true">S</span>
-          <div class="me-id"><b id="meName">내 보드</b><span id="meSub">S-DAY 보드</span></div>
-          <button type="button" class="btn sm" id="meNick" hidden>닉네임 만들기</button>
-        </div>
-        <div class="me-rows">
-          <div class="me-row"><span>보드 코드</span><code id="meCode"></code>
-            <button type="button" class="me-ic" id="meCodeShow" aria-label="보드 코드 보기" aria-pressed="false" title="보기 · 숨기기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.3"/></svg></button>
-            <button type="button" class="me-ic" id="meCodeCopy" aria-label="보드 코드 복사" title="복사"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></button></div>
-          <div class="me-row" id="meFriendRow" hidden><span>친구 코드</span><code id="meFriend"></code>
-            <button type="button" class="me-ic" id="meFriendCopy" aria-label="친구 코드 복사" title="복사"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></button></div>
-        </div>
-        <div class="me-chips" id="meChips"></div>
-      </section>
+      <button type="button" class="set-me" id="setMe" aria-label="내 프로필">
+        <span class="mb-av" id="cardAv" aria-hidden="true">S</span>
+        <span class="mb-id"><b id="cardName">내 보드</b><span>프로필 · 보드 코드 · 친구 코드</span></span>
+        <svg class="mb-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>
+      </button>
       <button type="button" class="set-tile" data-page="colors">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 1 0 0 14c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.8.6-1.4 1.5-1.4H14a3 3 0 0 0 3-3C17 5.8 13.9 3 10 3z"/><circle cx="6.5" cy="9" r="1"/><circle cx="9" cy="6" r="1"/><circle cx="12.7" cy="6.6" r="1"/></svg>
         <b>과목</b><span>색 · 분류 · 줄임말</span>
@@ -211,6 +201,39 @@
     </button>
     </div>
     <div class="settings-body set-pages" id="setPages" hidden>
+      <section class="set-group" data-tab="profile">
+        <h3>내 프로필</h3>
+        <div class="mb-hero">
+          <span class="mb-av" id="meAv" aria-hidden="true">S</span>
+          <div class="mb-id"><b id="meName">내 보드</b><span id="meSub">S-DAY 보드</span></div>
+          <button type="button" class="btn sm" id="meNick" hidden>닉네임 만들기</button>
+        </div>
+        <div class="sec-head"><h4>코드</h4></div>
+        <div class="set-card">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 9V7a4.5 4.5 0 0 1 9 0v2M4.5 9h11v7.5h-11z"/></svg></span>
+            <div class="set-text"><b>보드 코드</b><span class="set-sub mb-code" id="meCode"></span></div>
+            <div class="set-actions">
+              <button type="button" class="btn sm" id="meCodeShow">보기</button>
+              <button type="button" class="btn sm" id="meCodeCopy">복사</button>
+            </div>
+          </div>
+          <div class="set-row" id="meFriendRow" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="8" cy="7" r="3"/><path d="M2.5 16c0-3 2.5-5 5.5-5s5.5 2 5.5 5M13.5 4.5a2.8 2.8 0 0 1 0 5"/></svg></span>
+            <div class="set-text"><b>친구 코드</b><span class="set-sub mb-code" id="meFriend"></span></div>
+            <div class="set-actions"><button type="button" class="btn sm" id="meFriendCopy">복사</button></div>
+          </div>
+        </div>
+        <div class="sec-head"><h4>요약</h4></div>
+        <div class="set-card">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></svg></span>
+            <div class="set-text"><b>학교 연동</b><span class="set-sub" id="meSchool"></span></div></div>
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 8a4.5 4.5 0 0 1 9 0c0 4 1.8 5.5 1.8 5.5H3.7S5.5 12 5.5 8zM8.3 16a1.8 1.8 0 0 0 3.4 0"/></svg></span>
+            <div class="set-text"><b>알림</b><span class="set-sub" id="mePush"></span></div></div>
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/></svg></span>
+            <div class="set-text"><b>오늘 공부</b><span class="set-sub" id="meToday"></span></div></div>
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8h13M7 3v3M13 3v3"/></svg></span>
+            <div class="set-text"><b>연속 공부</b><span class="set-sub" id="meStreak"></span></div></div>
+        </div>
+      </section>
       <section class="set-group" data-tab="lms">
         <h3>학교 연동</h3>
         <div class="sec-head"><h4>스마트캠퍼스</h4></div>
