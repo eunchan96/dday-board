@@ -314,7 +314,7 @@ test('one OAuth server serves every board: each board connects, reads and discon
 });
 
 
-test('dynamic client registration: only Claude, only its exact callback, always the fixed client id',async ()=>{
+test('dynamic client registration: only Claude, only its exact callback, always the fixed client id',async (ctx)=>{
   const base={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
     SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
   const cfg=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
@@ -346,6 +346,19 @@ test('dynamic client registration: only Claude, only its exact callback, always 
     assert.equal(refused.status,400);
     assert.equal(JSON.parse(refused.body).error,'invalid_redirect_uri');
   }
+  // A refused callback is logged by protocol, host and path only; nothing else from the request.
+  const logged=[];
+  const warn=ctx.mock.method(console,'warn',(...line)=>{logged.push(line.join(' '));});
+  try {
+    await call(cfg,'POST',{client_name:'Muse',redirect_uris:['https://muse.example/oauth/cb/abc123?code=SECRET-CODE&state=SECRET-STATE#frag']});
+    await call(cfg,'POST',{redirect_uris:['https://user:SECRET-PASS@muse.example/cb']});
+    await call(cfg,'POST',{redirect_uris:'not a list'});
+  } finally { warn.mock.restore(); }
+  assert.equal(logged.length,3);
+  assert.match(logged[0],/"reason":"callback_not_allowed"/);
+  assert.match(logged[0],/https:\/\/muse\.example\/oauth\/cb\/abc123/);
+  assert.match(logged[2],/not_a_list/);
+  assert.doesNotMatch(logged.join('\n'),/SECRET|frag|Muse|code=|state=/);
   assert.equal((await call(cfg,'POST','not json')).status,400);
   assert.equal((await call(cfg,'POST',{redirect_uris:[callback]},'text/plain')).status,400);
   assert.equal((await call(cfg,'GET')).status,405);
