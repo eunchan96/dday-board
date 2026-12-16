@@ -350,7 +350,19 @@ test('dynamic client registration: only Claude, only its exact callback, always 
   assert.equal((await call(cfg,'POST',{redirect_uris:[callback]},'text/plain')).status,400);
   assert.equal((await call(cfg,'GET')).status,405);
 
-  // Without a Claude client there is nothing to register and nothing advertised.
+  // ChatGPT is registrable only through its fixed platform callback, and each app gets its own client id.
+  const platform='https://chatgpt.com/connector_platform_oauth_redirect';
+  const both=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:platform,SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client',
+    SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  assert.equal(oauthMetadata(both).registration_endpoint,both.issuer+'/api/mcp-oauth/register');
+  const viaChatgpt=await call(both,'POST',{redirect_uris:[platform]});
+  assert.equal(viaChatgpt.status,201);
+  assert.equal(JSON.parse(viaChatgpt.body).client_id,'sday-chatgpt-client');
+  assert.equal(JSON.parse((await call(both,'POST',{redirect_uris:[callback]})).body).client_id,'sday-claude-client');
+  assert.equal((await call(both,'POST',{redirect_uris:[platform,callback]})).status,400);
+  assert.equal((await call(both,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,400);
+
+  // Without any fixed-callback client there is nothing to register and nothing advertised.
   const chatgptOnly=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'});
   assert.equal(oauthMetadata(chatgptOnly).registration_endpoint,undefined);
   assert.equal((await call(chatgptOnly,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,404);

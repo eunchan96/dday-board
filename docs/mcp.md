@@ -72,9 +72,17 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 - 등록은 `redirect_uris`가 정확히 `https://claude.ai/api/mcp/auth_callback`일 때만 받습니다. 다른 주소가 하나라도 섞이면 `invalid_redirect_uri`로 거절합니다. 인증 방식, 범위, 클라이언트 이름 같은 나머지 항목은 믿지 않고, 응답은 항상 공개 클라이언트(`none`)와 `sday:read`로 고정입니다.
 - 클라이언트 ID를 직접 넣는 방식(고급 설정)도 계속 됩니다.
 - Claude Code CLI나 데스크톱처럼 `http://localhost` 콜백을 쓰는 클라이언트는 등록이 거절됩니다.
-- ChatGPT는 연결마다 콜백 주소가 달라서 공개 등록을 열지 않았습니다. 열어 두면 누구든 자기 콜백으로 승인 화면을 띄워 다른 사람의 일정을 받아 갈 수 있습니다. ChatGPT는 위 표대로 소유자가 설정한 콜백 하나만 씁니다.
 
 요금제나 조직 설정에 따라 연결 화면 구성이 다를 수 있습니다. 실제 보드에 쓰기 전에 샘플 환경에서 먼저 확인합니다.
+
+### ChatGPT 연결 (여러 사용자)
+
+ChatGPT는 인증 서버가 발급자 식별(RFC 9207)을 지원하면 모든 연결에 같은 고정 콜백 `https://chatgpt.com/connector_platform_oauth_redirect`를 씁니다. S-DAY는 서버 정보에 이를 알리고 승인 콜백에 `iss`를 붙입니다.
+
+- 서버에 `SDAY_MCP_OAUTH_CLIENT`(8~128자 임의 ID)와 `SDAY_MCP_OAUTH_REDIRECT=https://chatgpt.com/connector_platform_oauth_redirect`를 지정하면, 이 고정 콜백은 **공개 등록 대상**이 됩니다. 사용자는 서버 주소(`https://<배포 주소>/api/mcp`)만 넣고, ChatGPT가 `/api/mcp-oauth/register`로 스스로 등록한 뒤 승인 화면에서 자기 보드 코드를 입력합니다.
+- 등록은 `redirect_uris`가 정확히 이 고정 콜백일 때만 받습니다. Claude 콜백과 섞어 보내거나 다른 주소가 하나라도 있으면 거절합니다.
+- **연결마다 다른 콜백**(`/connector/oauth/<아이디>`)은 공개 등록하지 않습니다. 누구든 자기 콜백으로 승인 화면을 띄워 다른 사람의 승인으로 일정을 받아 갈 수 있기 때문입니다. 이 콜백을 `SDAY_MCP_OAUTH_REDIRECT`에 넣으면 소유자 본인 연결 하나만 되고, 공개 등록은 열리지 않습니다.
+- ChatGPT가 연결마다 다른 콜백을 보내면 사용자는 연결할 수 없습니다. 그 경우는 보드 소유자가 앱에서 일회용 연결 키를 만드는 방식을 따로 설계해야 합니다. 먼저 샘플 환경에서 ChatGPT가 어느 콜백을 보내는지 확인합니다.
 
 ### Muse(Meta)
 
