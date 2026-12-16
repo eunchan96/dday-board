@@ -36,7 +36,8 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
     create table app.boards(id uuid primary key,code_hash text not null);
     create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
       due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
-      location text, memo text, starred boolean not null default false, done boolean not null default false);
+      location text, memo text, starred boolean not null default false, done boolean not null default false,
+      subject text not null default '');
     insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
     insert into app.tasks values
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false),
@@ -264,7 +265,8 @@ test('one OAuth server serves every board: each board connects, reads and discon
     create table app.boards(id uuid primary key,code_hash text not null);
     create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
       due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
-      location text, memo text, starred boolean not null default false, done boolean not null default false);
+      location text, memo text, starred boolean not null default false, done boolean not null default false,
+      subject text not null default '');
     insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
     insert into app.tasks values
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false),
@@ -415,7 +417,8 @@ test('details (location, memo, starred, done) are off by default and on only for
     create table app.boards(id uuid primary key,code_hash text not null);
     create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
       due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
-      location text, memo text, starred boolean not null default false, done boolean not null default false);
+      location text, memo text, starred boolean not null default false, done boolean not null default false,
+      subject text not null default '');
     insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
     insert into app.tasks values
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false,'Hall 1','short memo',false,false),
@@ -436,11 +439,13 @@ test('details (location, memo, starred, done) are off by default and on only for
   const one=hex('1'), two=hex('2');
   const tA='a'.repeat(64), tB1='b'.repeat(64), tB2='e'.repeat(64), tB1b='f'.repeat(64), tB1c='9'.repeat(64);
   const keys=list=>Object.keys(list[0]).sort().join(',');
-  const base='all_day,date,end_at,kind,source,start_or_due_at,title';
+  const base='all_day,date,end_at,kind,source,start_or_due_at,subject,title';
 
-  // Without the tick, a connection returns only title, date and time.
+  await db.exec("update app.tasks set subject='운영체제' where board_id='" + A + "'");
+  // Without the tick, a connection returns only title, subject, date and time.
   assert.equal(await connect(ownerCode,one,'5',tA,'c'.repeat(64)),true);
   assert.equal(keys(await events(tA)),base);
+  assert.equal((await events(tA))[0].subject,'운영체제');
   // Another board's connection with the tick gets its own details, memo cut at 500 characters.
   assert.equal(await connect(otherCode,one,'6',tB1,'d'.repeat(64),true),true);
   const [detailed]=await events(tB1);
@@ -453,6 +458,7 @@ test('details (location, memo, starred, done) are off by default and on only for
   assert.equal(await connect(otherCode,two,'7',tB2,'7'.repeat(64)),true);
   assert.equal(keys(await events(tB2)),base);
   assert.equal(detailed.title,'Other board test');
+  assert.equal(detailed.subject,null);        // no subject set: null, not an empty string
   // A short memo is not marked truncated, and null fields stay null.
   assert.equal(await connect(ownerCode,two,'8',tA.replace(/a/g,'1'),'8'.repeat(64),true),true);
   const [short]=await events(tA.replace(/a/g,'1'));
