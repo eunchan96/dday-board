@@ -3001,40 +3001,34 @@ body:has(#viewConnect:not([hidden])) { background: var(--sheet-2); }
 /* 설정 화면 상단바: 뒤로가기 + 제목만 (분류 제목 · 오른쪽 버튼은 숨김). 웹과 폰 모두 */
 body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .topbar .actions { display: none !important; }
 
-/* ═════ 설정(웹): 다른 웹 화면과 같은 바탕 · 상단바 · 글자 크기, 항목은 한 줄 목록. 폰(640px 이하)은 위의 상자 2열 그대로 ═════ */
+/* ═════ 설정(웹): 프로필은 따로, 나머지 항목은 한 카드 안의 한 줄 목록. 폰(640px 이하)은 위의 상자 2열 그대로 ═════ */
+.set-list { display: contents; }
 @media (min-width: 641px) {
-  body[data-screen="settings"] { background: var(--paper); }
-  body[data-screen="settings"] .topbar {
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    box-shadow: none; clip-path: none; border-bottom: 0;
-  }
   #settings.screen { padding-top: 4px; }
-  .set-home {
-    grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden;
-    border: 1px solid var(--rule); border-radius: var(--radius-m); background: var(--sheet);
+  .set-home { display: flex; flex-direction: column; gap: 12px; }
+  .set-home > .set-me, .set-list {
+    border: 1px solid var(--rule); border-radius: var(--radius-m); background: var(--sheet); box-shadow: none; overflow: hidden;
   }
-  .set-home > .set-me, .set-home > .set-tile {
-    min-height: 0; padding: 14px 18px; border: 0; border-top: 1px solid var(--rule); border-radius: 0;
+  .set-home > .set-me { padding: 14px 18px; min-height: 0; }
+  .set-home > .set-me:hover, .set-list > .set-tile:hover { background: var(--sheet-2); box-shadow: none; }
+  .set-list { display: block; }
+  .set-list > .set-tile {
+    position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 1px; align-items: center;
+    width: 100%; min-height: 0; padding: 14px 18px; border: 0; border-top: 1px solid var(--rule); border-radius: 0;
     background: transparent; box-shadow: none; text-align: left;
   }
-  .set-home > :first-child { border-top: 0; }
-  .set-home > .set-me:hover, .set-home > .set-tile:hover { background: var(--sheet-2); box-shadow: none; }
-  .set-home > .set-me:focus-visible, .set-home > .set-tile:focus-visible { outline-offset: -2px; border-radius: 0; }
-  /* 항목: 아이콘 · 제목 + 한 줄 설명 · 화살표 */
-  .set-home > .set-tile {
-    position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 1px; align-items: center;
-  }
-  .set-home > .set-tile svg { grid-column: 1; grid-row: 1 / span 2; width: 18px; height: 18px; padding: 8px; margin: 0; }
-  .set-home > .set-tile b { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 700; }
-  .set-home > .set-tile > span { grid-column: 2; grid-row: 2; font-size: 13px; }
-  .set-home > .set-tile::after, .set-me::after { content: none; }
-  .set-home > .set-tile::after {
+  .set-list > .set-tile:first-child { border-top: 0; }
+  .set-list > .set-tile:focus-visible, .set-home > .set-me:focus-visible { outline-offset: -2px; }
+  .set-list > .set-tile svg { grid-column: 1; grid-row: 1 / span 2; width: 18px; height: 18px; padding: 8px; margin: 0; }
+  .set-list > .set-tile b { grid-column: 2; grid-row: 1; font-size: 14px; font-weight: 700; }
+  .set-list > .set-tile > span { grid-column: 2; grid-row: 2; font-size: 13px; }
+  .set-list > .set-tile::after {
     content: ""; grid-column: 3; grid-row: 1 / span 2; width: 7px; height: 7px; margin-right: 4px;
     border-top: 1.6px solid var(--pencil-2); border-right: 1.6px solid var(--pencil-2); transform: rotate(45deg);
   }
-  .set-home > .set-tile .nav-dot { top: 50%; right: 40px; transform: translateY(-50%); }
-  .set-me .mb-av { width: 34px; height: 34px; font-size: 15px; }
-  .set-me .mb-id b { font-size: 14px; font-weight: 700; }
+  .set-list > .set-tile .nav-dot { top: 50%; right: 40px; transform: translateY(-50%); }
+  .set-me .mb-av { width: 40px; height: 40px; font-size: 17px; }
+  .set-me .mb-id b { font-size: 15px; font-weight: 700; }
 }
 
 /* ═════ 웹: 설정 · 친구는 과제 · 시험 창처럼 오른쪽에 뜨는 창 (뒤의 일정 · 공부 화면은 그대로). 폰은 전체 화면 ═════ */
@@ -3055,4 +3049,11 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
   body[data-panel] .screen-actions:not([hidden]) + .screen-close { margin-left: 0; }
   body[data-panel] #screenTitle[hidden] ~ .screen-actions { margin-left: auto; }
   body[data-panel] .set-home { margin-top: 0; }
+}
+
+/* 웹 창: 위쪽 줄과 내용 사이 여백을 하나로 (친구 화면은 안쪽 간격이 따로 있어 두 배로 벌어졌음) */
+@media (min-width: 641px) {
+  body[data-panel] #viewFriends.screen { gap: 0; }
+  body[data-panel] .screen-bar { margin-bottom: 12px; }
+  body[data-panel] #settings.screen { padding-top: 0; }
 }

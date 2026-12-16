@@ -801,7 +801,7 @@ function renderView() {
   });
   $('#planViews').hidden = studying;
   $('#studyViews').hidden = !studying;
-  $('#btnFriends').hidden = false;
+  $('#btnFriends').hidden = !studying;               // 친구 버튼은 공부 탭에만
   $$('#planViews button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view ? 'true' : 'false'));
   $$('#studyViews button').forEach(b => b.setAttribute('aria-selected', b.dataset.view === studyTab() ? 'true' : 'false'));
   $('#viewStudy').hidden = !studying;
@@ -1645,7 +1645,8 @@ function renderScreenBar() {
   $('#screenTitle').hidden = home;
   $('#btnFriendMe').hidden = !home;
   $('#screenActions').hidden = !home;
-  $('#screenBack').hidden = f ? home : false;      // 설정은 항상 뒤로가기: 항목 화면 → 설정 첫 화면 → 이전 화면(일정 · 공부)
+  // 폰: 설정은 항상 뒤로가기(항목 → 첫 화면 → 이전 화면). 웹의 창은 ✕로 닫으니 항목 안에서만 뒤로가기
+  $('#screenBack').hidden = f ? home : (wideMq.matches && !ui.settingsPage);
 }
 const settingsOpen = () => ui.screen === 'settings';
 function closeSettings() { setView(state.prefs.mode === 'study' ? studyTab() : state.prefs.view); }
