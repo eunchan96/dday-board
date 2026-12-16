@@ -241,6 +241,13 @@ test('OAuth clients: ChatGPT and Claude each get their own exact callback',()=>{
   assert.throws(()=>boardSettings(base));
   assert.throws(()=>boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-chatgpt-client'}));
   assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://evil.example/connector/oauth/x',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'}));
+  // Muse is a third app with its own exact callback, client id and binding.
+  const three=boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-muse-client'});
+  assert.deepEqual(three.clients.map(c=>c.name),['ChatGPT','Claude','Muse']);
+  assert.equal(three.clients[2].redirect,'https://agent.meta.ai/api/hatch/oauth/callback');
+  assert.equal(new Set(three.clients.map(c=>c.binding)).size,3);
+  assert.equal(boardSettings({...base,SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-muse-client'}).clients.length,1);
+  assert.throws(()=>boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-chatgpt-client'}));
 });
 
 
@@ -376,6 +383,17 @@ test('dynamic client registration: only Claude, only its exact callback, always 
   assert.equal(JSON.parse((await call(both,'POST',{redirect_uris:[callback]})).body).client_id,'sday-claude-client');
   assert.equal((await call(both,'POST',{redirect_uris:[platform,callback]})).status,400);
   assert.equal((await call(both,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,400);
+
+  // Muse registers through its own fixed callback; a callback from another app mixed in is refused.
+  const museCallback='https://agent.meta.ai/api/hatch/oauth/callback';
+  const withMuse=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-muse-client'});
+  const viaMuse=await call(withMuse,'POST',{redirect_uris:[museCallback]});
+  assert.equal(viaMuse.status,201);
+  assert.equal(JSON.parse(viaMuse.body).client_id,'sday-muse-client');
+  assert.equal(JSON.parse((await call(withMuse,'POST',{redirect_uris:[callback]})).body).client_id,'sday-claude-client');
+  assert.equal((await call(withMuse,'POST',{redirect_uris:[museCallback,callback]})).status,400);
+  assert.equal((await call(withMuse,'POST',{redirect_uris:['https://agent.meta.ai/other/callback']})).status,400);
+  assert.equal((await call(withMuse,'POST',{redirect_uris:['http://agent.meta.ai/api/hatch/oauth/callback']})).status,400);
 
   // Without any fixed-callback client there is nothing to register and nothing advertised.
   const chatgptOnly=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'});
