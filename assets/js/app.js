@@ -760,7 +760,8 @@ let studyShown = false;
 const isStudying = () => state.prefs.mode === 'study' && !isCompact;
 const studyTab = () => (state.prefs.studyView === 'records' ? 'records' : 'today');
 // 지금 화면에 맞는 주소 해시: #list #calendar #study #records
-const curHash = () => ui.screen || (isStudying() ? (studyTab() === 'records' ? 'records' : 'study') : state.prefs.view);
+// 설정은 '#settings'를 쓰지 않는다: 그건 "학교 연동 다시 연결" 알림이 여는 주소라서, 새로고침하면 학교 연동으로 갔다
+const curHash = () => (ui.screen === 'settings' ? (ui.settingsPage ? `set=${ui.settingsPage}` : 'set') : ui.screen) || (isStudying() ? (studyTab() === 'records' ? 'records' : 'study') : state.prefs.view);
 
 let friendsShown = false;
 function renderView() {
@@ -861,6 +862,7 @@ function onTimer() {
 // v: list | calendar (일정) · study | today | records (공부)
 function setView(v) {
   if (v === 'settings') { openSettings(); return; }
+  if (/^set(=\w+)?$/.test(v)) { openSettings(v.split('=')[1]); return; }
   if (v === 'friends') { ui.screen = 'friends'; history.replaceState(null, '', '#friends'); renderView(); window.scrollTo(0, 0); return; }
   ui.screen = null;
   const p = state.prefs;
@@ -1618,6 +1620,7 @@ async function copyPlain(text, note) {
 const normalizePage = tab => { tab = { cal: 'push' }[tab] || tab; return SETTINGS_PAGES[tab] ? tab : null; };
 function paintSettingsPage() {
   const page = ui.settingsPage;
+  if (ui.screen === 'settings') history.replaceState(null, '', `#${curHash()}`);
   $('#setHome').hidden = !!page;
   $('#setPages').hidden = !page;
   if (page !== 'profile') hideMeCode();
@@ -1660,7 +1663,7 @@ function openSettings(tab) {
   $('#pushMsg').textContent = ''; tokenEditing = false; kcuEditing = false;
   renderLms(); renderPush(); applyTheme(); prepareCanvasSettings();
   ui.screen = 'settings';
-  history.replaceState(null, '', '#settings');
+  history.replaceState(null, '', `#${curHash()}`);
   renderView();
   paintSettingsPage();
   loadLms(); loadPush(); loadCalendar(); loadWidget(); loadFeedbackAdmin();
@@ -2273,6 +2276,7 @@ renderAll();
 if (state.code) { pull(); loadLms(); loadColors(); if (storage.get(FB_ADMIN_LOCAL) === '1') loadFeedbackAdmin(); }
 openTaskFromHash();
 if (hashView === 'friends' && state.code) setView('friends');
+if (/^set(=\w+)?$/.test(hashView) && state.code) setView(hashView);
 
 setInterval(() => {
   if (!state.code) return;
