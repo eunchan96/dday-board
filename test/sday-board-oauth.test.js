@@ -45,7 +45,7 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
      ('${A}','3','Hidden test','exam','manual','2026-11-25 03:00Z',null,false,true),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql','20261216170000_mcp_event_subject.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
   await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
@@ -273,7 +273,7 @@ test('one OAuth server serves every board: each board connects, reads and discon
      ('${A}','2','LMS test','assignment','canvas','2026-11-25 03:00Z',null,false,false),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql','20261216170000_mcp_event_subject.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
   await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
@@ -424,7 +424,7 @@ test('details (location, memo, starred, done) are off by default and on only for
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false,'Hall 1','short memo',false,false),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false,'Room 101','${longMemo}',true,true);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql','20261216170000_mcp_event_subject.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
   await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
