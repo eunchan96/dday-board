@@ -2997,3 +2997,43 @@ body:has(#viewConnect:not([hidden])) { background: var(--sheet-2); }
 .mb-hero { display: flex; align-items: center; gap: 14px; margin: 0 0 8px; }
 .mb-hero .mb-av { width: 56px; height: 56px; font-size: 22px; }
 .mb-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; word-break: break-all; }
+
+/* ═════ 설정: 넓은 화면(웹)은 예전 창 모양 — 왼쪽 항목, 오른쪽 내용. 폰(640px 이하)은 위의 항목 상자 화면 그대로 ═════ */
+.set-win-title, .set-close { display: none; }
+@media (min-width: 641px) {
+  #settings.screen:not([hidden]) {
+    position: relative; display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: stretch;
+    width: min(880px, calc(100% - 24px)); max-width: none; margin: 16px auto 32px; padding: 0;
+    min-height: min(660px, calc(100vh - 140px)); background: var(--sheet); border: 1px solid var(--rule);
+    border-radius: 18px; box-shadow: 0 8px 30px rgba(25, 31, 40, 0.08); overflow: clip;
+  }
+  #setHome, #setHome[hidden] {
+    display: flex !important; flex-direction: column; gap: 2px; padding: 14px 10px 16px;
+    background: var(--sheet-2); border-right: 1px solid var(--rule);
+  }
+  #setPages, #setPages[hidden] { display: flex !important; min-width: 0; padding: 22px 26px 28px !important; }
+  #settings .set-group > h3 { display: block; margin: 0 0 14px; font-size: 18px; font-weight: 750; color: var(--ink); letter-spacing: -0.01em; }
+  .set-win-title { display: block; margin: 2px 12px 10px; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .set-close {
+    position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px;
+    padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--pencil); cursor: pointer;
+  }
+  .set-close:hover { background: var(--sheet-2); color: var(--ink); }
+  .set-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  #setHome .set-me, #setHome .set-tile {
+    position: relative; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 9px 12px;
+    border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--pencil);
+    font-size: 14px; font-weight: 650; text-align: left;
+  }
+  #setHome .set-me { padding-top: 8px; padding-bottom: 8px; margin-bottom: 4px; }
+  #setHome .set-me:hover, #setHome .set-tile:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); box-shadow: none; }
+  #setHome [aria-current="page"], #setHome [aria-current="page"]:hover {
+    background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(28, 37, 64, 0.1);
+  }
+  #setHome .set-tile svg { box-sizing: content-box; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 0; background: transparent; stroke: currentColor; }
+  #setHome .set-tile b { font-size: 14px; font-weight: inherit; }
+  #setHome .set-tile > span, #setHome .set-me .mb-id > span, #setHome .set-me .mb-go { display: none; }
+  #setHome .set-tile .nav-dot { position: static; margin-left: auto; }
+  #setHome .set-me .mb-av { width: 28px; height: 28px; font-size: 13px; }
+  #setHome .set-me .mb-id b { font-size: 14px; font-weight: inherit; }
+}

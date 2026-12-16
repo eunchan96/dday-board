@@ -1609,7 +1609,11 @@ async function copyPlain(text, note) {
 // 설정은 화면: 첫 화면은 항목 상자(2열), 항목을 누르면 그 항목만
 const normalizePage = tab => { tab = { cal: 'push' }[tab] || tab; return SETTINGS_PAGES[tab] ? tab : null; };
 function paintSettingsPage() {
+  // 넓은 화면은 항상 한 항목이 열려 있다(처음엔 과목). 좁아지면 자동으로 고른 항목은 항목 상자 화면으로 돌아간다
+  if (wideMq.matches && !ui.settingsPage) { ui.settingsPage = 'colors'; ui.settingsAuto = true; }
+  else if (!wideMq.matches && ui.settingsAuto) { ui.settingsPage = null; ui.settingsAuto = false; }
   const page = ui.settingsPage;
+  $$('#setHome [data-page]').forEach(b => b.setAttribute('aria-current', b.dataset.page === page ? 'page' : 'false'));
   $('#setHome').hidden = !!page;
   $('#setPages').hidden = !page;
   if (page !== 'profile') hideMeCode();
@@ -1618,7 +1622,9 @@ function paintSettingsPage() {
   renderScreenBar();
   window.scrollTo(0, 0);
 }
-function openSettingsPage(page) { ui.settingsPage = normalizePage(page); paintSettingsPage(); }
+// 넓은 화면(웹): 예전 설정 창처럼 왼쪽 항목 + 오른쪽 내용. 폰은 항목 상자 화면 → 항목 화면
+const wideMq = window.matchMedia('(min-width: 641px)');
+function openSettingsPage(page) { ui.settingsPage = normalizePage(page); ui.settingsAuto = false; paintSettingsPage(); }
 function renderScreenBar() {
   const f = ui.screen === 'friends';
   const ft = f ? friendsTab() : 'rank';
@@ -1627,7 +1633,7 @@ function renderScreenBar() {
   $('#screenTitle').hidden = home;
   $('#btnFriendMe').hidden = !home;
   $('#screenActions').hidden = !home;
-  $('#screenBack').hidden = f ? home : !ui.settingsPage;
+  $('#screenBack').hidden = f ? home : (!ui.settingsPage || wideMq.matches);   // 넓은 화면의 설정은 창이라 뒤로가기 없음
 }
 const settingsOpen = () => ui.screen === 'settings';
 function closeSettings() { setView(state.prefs.mode === 'study' ? studyTab() : state.prefs.view); }
@@ -1883,6 +1889,8 @@ function bind() {
   $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
   $$('#setHome .set-tile').forEach(b => b.addEventListener('click', () => openSettingsPage(b.dataset.page)));
   $('#setMe').addEventListener('click', () => openSettingsPage('profile'));
+  $('#setClose').addEventListener('click', closeSettings);
+  wideMq.addEventListener('change', () => { if (settingsOpen()) paintSettingsPage(); });
   $('#screenBack').addEventListener('click', () => {
     if (ui.screen === 'friends') setFriendTab('rank');
     else { ui.settingsPage = null; paintSettingsPage(); }
