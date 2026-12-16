@@ -243,6 +243,18 @@ test('OAuth clients: ChatGPT and Claude each get their own exact callback',()=>{
   assert.throws(()=>boardSettings(base));
   assert.throws(()=>boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-chatgpt-client'}));
   assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://evil.example/connector/oauth/x',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'}));
+  // Gemini's callback is per connection: accepted only as the exact configured address, and never open to registration.
+  const gemini='https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-3ee9f4411b053d286b84d704';
+  const withGemini=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',
+    SDAY_MCP_OAUTH_GEMINI_CLIENT:'sday-gemini-client',SDAY_MCP_OAUTH_GEMINI_REDIRECT:gemini});
+  assert.deepEqual(withGemini.clients.map(c=>[c.name,c.open]),[['Claude',true],['Gemini',false]]);
+  assert.equal(withGemini.clients[1].redirect,gemini);
+  assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_GEMINI_CLIENT:'sday-gemini-client'}));
+  assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_GEMINI_CLIENT:'sday-gemini-client',
+    SDAY_MCP_OAUTH_GEMINI_REDIRECT:'https://oauth-redirect.googleusercontent.com/r/other-path'}));
+  assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_GEMINI_CLIENT:'sday-gemini-client',
+    SDAY_MCP_OAUTH_GEMINI_REDIRECT:'https://evil.example/r/user_bound_custom-mcp-3ee9f4411b053d286b84d704'}));
+
   // Muse is a third app with its own exact callback, client id and binding.
   const three=boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-muse-client'});
   assert.deepEqual(three.clients.map(c=>c.name),['ChatGPT','Claude','Muse']);
@@ -386,6 +398,13 @@ test('dynamic client registration: only Claude, only its exact callback, always 
   assert.equal(JSON.parse((await call(both,'POST',{redirect_uris:[callback]})).body).client_id,'sday-claude-client');
   assert.equal((await call(both,'POST',{redirect_uris:[platform,callback]})).status,400);
   assert.equal((await call(both,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,400);
+
+  // A configured Gemini callback is still not registrable: anyone could aim an approval at a callback of their own.
+  const geminiCfg=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',
+    SDAY_MCP_OAUTH_GEMINI_CLIENT:'sday-gemini-client',
+    SDAY_MCP_OAUTH_GEMINI_REDIRECT:'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-3ee9f4411b053d286b84d704'});
+  assert.equal((await call(geminiCfg,'POST',{redirect_uris:['https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-3ee9f4411b053d286b84d704']})).status,400);
+  assert.equal((await call(geminiCfg,'POST',{redirect_uris:['https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-aaaaaaaaaaaaaaaa']})).status,400);
 
   // Muse registers through its own fixed callback; a callback from another app mixed in is refused.
   const museCallback='https://agent.meta.ai/api/hatch/oauth/callback';

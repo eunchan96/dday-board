@@ -64,6 +64,7 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 | ChatGPT | `SDAY_MCP_OAUTH_CLIENT`, `SDAY_MCP_OAUTH_REDIRECT` | 연결 화면이 보여 주는 주소를 그대로 |
 | Claude | `SDAY_MCP_OAUTH_CLAUDE_CLIENT` (ID만) | `https://claude.ai/api/mcp/auth_callback` 고정 |
 | Muse | `SDAY_MCP_OAUTH_MUSE_CLIENT` (ID만) | `https://agent.meta.ai/api/hatch/oauth/callback` 고정 |
+| Gemini | `SDAY_MCP_OAUTH_GEMINI_CLIENT`(ID), `SDAY_MCP_OAUTH_GEMINI_REDIRECT`(리디렉션 URI) | 연결마다 다른 `https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-…` — 설정에 적은 정확히 그 주소만 허용(소유자 본인 연결), 공개 등록 없음 |
 
 ### Claude(claude.ai) 연결
 
@@ -133,3 +134,7 @@ Muse의 "맞춤 커넥터 추가" 화면(서버 주소와 클라이언트 ID 입
 ## 설정 안내 화면 (AI 연결)
 
 설정 → AI 연결에 서버 주소 복사, 연결 방법, 연결 해제 링크가 있습니다. 주소와 Muse 클라이언트 ID는 공개 정보를 돌려주는 `/api/mcp-config`에서 읽습니다(서버 키 · 데이터베이스 키 · 콜백은 내보내지 않습니다). 연결 방식이 `board`가 아니면 404입니다.
+
+### Gemini
+
+Gemini의 커스텀 커넥터 화면은 서버 URL, 클라이언트 ID, 클라이언트 비밀번호 입력칸과 "리디렉션 URI 복사"를 보여 줍니다. 이 리디렉션 URI(`…/r/user_bound_custom-mcp-<값>`)는 **연결마다 다른 주소**라서 Claude · Muse처럼 모든 사용자가 같은 하나의 주소가 아닙니다. 그래서 공개 동적 등록은 열지 않고(누구든 자기 콜백으로 승인을 가로챌 수 있음), 서버 설정에 적은 그 주소 하나만 허용합니다. 즉 이 설정은 한 사람(소유자)의 Gemini 연결용입니다. 여러 사용자가 쓰게 하려면 보드 소유자가 연결 키를 만드는 방식을 따로 설계해야 합니다. 클라이언트 비밀번호는 비워 둡니다(공개 클라이언트).
