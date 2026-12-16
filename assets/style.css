@@ -2997,3 +2997,6 @@ body:has(#viewConnect:not([hidden])) { background: var(--sheet-2); }
 .mb-hero { display: flex; align-items: center; gap: 14px; margin: 0 0 8px; }
 .mb-hero .mb-av { width: 56px; height: 56px; font-size: 22px; }
 .mb-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; word-break: break-all; }
+
+/* 설정 화면 상단바: 뒤로가기 + 제목만 (분류 제목 · 오른쪽 버튼은 숨김). 웹과 폰 모두 */
+body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .topbar .actions { display: none !important; }

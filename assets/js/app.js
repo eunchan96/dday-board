@@ -1627,7 +1627,7 @@ function renderScreenBar() {
   $('#screenTitle').hidden = home;
   $('#btnFriendMe').hidden = !home;
   $('#screenActions').hidden = !home;
-  $('#screenBack').hidden = f ? home : !ui.settingsPage;
+  $('#screenBack').hidden = f ? home : false;      // 설정은 항상 뒤로가기: 항목 화면 → 설정 첫 화면 → 이전 화면(일정 · 공부)
 }
 const settingsOpen = () => ui.screen === 'settings';
 function closeSettings() { setView(state.prefs.mode === 'study' ? studyTab() : state.prefs.view); }
@@ -1885,7 +1885,8 @@ function bind() {
   $('#setMe').addEventListener('click', () => openSettingsPage('profile'));
   $('#screenBack').addEventListener('click', () => {
     if (ui.screen === 'friends') setFriendTab('rank');
-    else { ui.settingsPage = null; paintSettingsPage(); }
+    else if (ui.settingsPage) { ui.settingsPage = null; paintSettingsPage(); }
+    else closeSettings();
   });
   $('#btnFriendList').addEventListener('click', () => setFriendTab('list'));
   $('#btnFriendAdd').addEventListener('click', () => setFriendTab('add'));
