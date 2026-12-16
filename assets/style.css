@@ -3061,3 +3061,8 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
 /* 설정 → AI 연결: 연결 방법 목록 */
 .ai-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--ink); }
 .ai-steps li::marker { color: var(--pen); font-weight: 700; }
+
+/* 설정 첫 화면(폰 2열): 항목 수가 홀수면 마지막 상자는 한 줄 전체 */
+@media (max-width: 640px) {
+  .set-list > .set-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

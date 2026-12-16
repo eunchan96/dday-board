@@ -1612,11 +1612,14 @@ function paintMe() {
 }
 // 설정 → AI 연결: 서버 주소와 Muse 클라이언트 ID는 서버가 알려 주는 공개 값(없으면 이 주소로 짐작)
 let aiCfg = null;
+// 미리보기 배포에는 서버 설정이 없어서 주소를 못 받을 수 있다. 그래도 안내에는 서비스 주소를 보여 준다
+const AI_SERVER_URL = 'https://s-day-board.vercel.app/api/mcp';
 function paintAi() {
-  $('#aiUrl').textContent = aiCfg?.resource || `${location.origin}/api/mcp`;
+  $('#aiUrl').textContent = aiCfg?.resource || AI_SERVER_URL;
   const muse = aiCfg?.clients?.find(c => c.name === 'Muse');
-  $('#aiMuseRow').hidden = !muse;
-  if (muse) $('#aiMuseId').textContent = muse.client;
+  $('#aiMuseRow').hidden = !!aiCfg && !muse;          // 불러온 설정에 Muse가 없으면 줄을 숨김
+  $('#aiMuseId').textContent = muse ? muse.client : '불러오지 못했어요 · 잠시 뒤 다시 열어 주세요';
+  $('#aiMuseCopy').hidden = !muse;
 }
 async function loadAiGuide() {
   paintAi();
