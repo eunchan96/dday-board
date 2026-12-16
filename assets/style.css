@@ -3036,3 +3036,23 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
   .set-me .mb-av { width: 34px; height: 34px; font-size: 15px; }
   .set-me .mb-id b { font-size: 14px; font-weight: 700; }
 }
+
+/* ═════ 웹: 설정 · 친구는 과제 · 시험 창처럼 오른쪽에 뜨는 창 (뒤의 일정 · 공부 화면은 그대로). 폰은 전체 화면 ═════ */
+.screen-close { display: none; }
+@media (min-width: 641px) {
+  body[data-panel] #settings.screen:not([hidden]), body[data-panel] #viewFriends.screen:not([hidden]) {
+    position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(440px, 100%); max-width: none; flex: none;
+    margin: 0; padding: 0 20px 28px; overflow-y: auto; background: var(--sheet);
+    border-left: 1px solid var(--rule); box-shadow: var(--shadow); animation: panel-in 180ms ease-out;
+  }
+  body[data-panel] .screen-bar {
+    position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 6px;
+    margin: 0 -20px 14px; padding: 14px 16px 12px 20px; background: var(--sheet); border-bottom: 1px solid var(--rule);
+  }
+  body[data-panel] .screen-title { font-size: 18px; font-weight: 800; }
+  body[data-panel] .screen-actions { margin-left: auto; }
+  body[data-panel] .screen-close { display: inline-grid; flex: none; margin-left: auto; }
+  body[data-panel] .screen-actions:not([hidden]) + .screen-close { margin-left: 0; }
+  body[data-panel] #screenTitle[hidden] ~ .screen-actions { margin-left: auto; }
+  body[data-panel] .set-home { margin-top: 0; }
+}

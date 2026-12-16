@@ -34,6 +34,8 @@ const add = (el, ...kids) => el.append(...clean(kids));
 const fill = (el, ...kids) => el.replaceChildren(...clean(kids));
 
 /* ───── 화면 상태 (기기에만) ───── */
+// 웹(넓은 화면): 설정 · 친구는 과제 창처럼 오른쪽에 뜨는 창. 폰(640px 이하)은 전체 화면
+const wideMq = window.matchMedia('(min-width: 641px)');
 const ui = {
   query: '',
   showDone: false,
@@ -765,22 +767,27 @@ function renderView() {
   const view = state.prefs.view;
   // 친구 · 설정은 일정 · 공부와 따로 한 화면
   const screen = ui.screen;
+  const wide = wideMq.matches;
   // 값이 빈 data-screen도 CSS의 body[data-screen]에 걸리므로, 화면이 아닐 때는 속성 자체를 지움
-  if (screen) document.body.dataset.screen = screen; else delete document.body.dataset.screen;
+  if (screen && !wide) document.body.dataset.screen = screen; else delete document.body.dataset.screen;
+  if (screen && wide) document.body.dataset.panel = screen; else delete document.body.dataset.panel;
   $('#viewFriends').hidden = screen !== 'friends';
   $('#settings').hidden = screen !== 'settings';
+  placeScreenBar(screen && wide ? screen : null);
+  $('#scrim').hidden = !(screen && wide) && $('#panel').hidden;
   const here = screen || (isStudying() ? 'study' : state.prefs.view);
   $$('#tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.go === here ? 'page' : 'false'));
   if (screen) {
-    document.body.classList.remove('study-mode', 'search-open');
-    $$('#modeBtn .ms-opt').forEach(o => { o.classList.remove('on'); o.setAttribute('aria-selected', 'false'); });
-    $('#timerChip').hidden = true;
+    if (!wide) {
+      document.body.classList.remove('study-mode', 'search-open');
+      $$('#modeBtn .ms-opt').forEach(o => { o.classList.remove('on'); o.setAttribute('aria-selected', 'false'); });
+      $('#timerChip').hidden = true;
+    }
     renderScreenBar();
     if (screen === 'friends') { if (!friendsShown) { friendsShown = true; onShowFriends(); } else renderFriendsScreen(); }
     else friendsShown = false;
-    return;
-  }
-  friendsShown = false;
+    if (!wide) return;               // 웹은 아래 일정 · 공부 화면도 그대로 그린다
+  } else friendsShown = false;
   // 왼쪽 위 버튼: 일정 ↔ 공부. 탭도 모드에 따라 목록·캘린더 / 오늘·기록
   const studying = isStudying();
   document.body.classList.toggle('study-mode', studying);
@@ -1403,6 +1410,7 @@ async function saveEtcTypes(next) {
 }
 
 function openPanel(task, presetDay, kind) {
+  if (ui.screen && wideMq.matches) closeSettings();   // 오른쪽 창은 하나만
   lastFocus = document.activeElement;
   ui.editingId = task ? task.id : null;
   $('#panelSave').textContent = task ? '저장' : '추가';
@@ -1619,6 +1627,16 @@ function paintSettingsPage() {
   window.scrollTo(0, 0);
 }
 function openSettingsPage(page) { ui.settingsPage = normalizePage(page); paintSettingsPage(); }
+// 웹에서는 위쪽 줄(뒤로가기 · 제목 · 버튼)이 창 맨 위로 옮겨 가고, 폰에서는 상단바에 있다
+let screenBarHome = null;
+function placeScreenBar(screen) {
+  const bar = $('#screenBar');
+  if (!bar) return;
+  screenBarHome ??= { parent: bar.parentElement, next: bar.nextElementSibling };
+  const host = screen === 'friends' ? $('#viewFriends') : screen === 'settings' ? $('#settings') : null;
+  if (host) { if (bar.parentElement !== host) host.prepend(bar); }
+  else if (bar.parentElement !== screenBarHome.parent) screenBarHome.parent.insertBefore(bar, screenBarHome.next);
+}
 function renderScreenBar() {
   const f = ui.screen === 'friends';
   const ft = f ? friendsTab() : 'rank';
@@ -1883,6 +1901,8 @@ function bind() {
   $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
   $$('#setHome .set-tile').forEach(b => b.addEventListener('click', () => openSettingsPage(b.dataset.page)));
   $('#setMe').addEventListener('click', () => openSettingsPage('profile'));
+  $('#screenClose').addEventListener('click', closeSettings);
+  wideMq.addEventListener('change', () => { if (ui.screen) renderView(); });
   $('#screenBack').addEventListener('click', () => {
     if (ui.screen === 'friends') setFriendTab('rank');
     else if (ui.settingsPage) { ui.settingsPage = null; paintSettingsPage(); }
@@ -1930,7 +1950,7 @@ function bind() {
     savePanel();
     toast(done ? '제출 완료로 표시했어요' : '완료를 취소했어요');
   });
-  $('#scrim').addEventListener('click', closePanel);
+  $('#scrim').addEventListener('click', () => { if (ui.screen && wideMq.matches && $('#panel').hidden) closeSettings(); else closePanel(); });
   $('#fStudyBtn').addEventListener('click', () => {
     const t = state.tasks.find(x => x.id === ui.editingId);
     closePanel();
