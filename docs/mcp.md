@@ -57,12 +57,13 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 
 ## ChatGPT 외 다른 앱 연결
 
-승인 방식은 앱마다 **고정 클라이언트 ID 하나 + 정확한 콜백 하나**입니다. 코드에는 허용 호스트가 정해져 있어서(ChatGPT: `chatgpt.com`, Claude: `claude.ai`) 설정을 잘못 넣어도 임의 주소로 승인 코드가 나가지 않습니다. 앱마다 바인딩이 따로라서 한 앱의 토큰으로 다른 앱의 갱신 토큰을 쓸 수 없습니다.
+승인 방식은 앱마다 **고정 클라이언트 ID 하나 + 정확한 콜백 하나**입니다. 코드에는 허용 호스트가 정해져 있어서(ChatGPT: `chatgpt.com`, Claude: `claude.ai`, Muse: `agent.meta.ai`) 설정을 잘못 넣어도 임의 주소로 승인 코드가 나가지 않습니다. 앱마다 바인딩이 따로라서 한 앱의 토큰으로 다른 앱의 갱신 토큰을 쓸 수 없습니다.
 
 | 앱 | 설정 | 콜백 |
 | --- | --- | --- |
 | ChatGPT | `SDAY_MCP_OAUTH_CLIENT`, `SDAY_MCP_OAUTH_REDIRECT` | 연결 화면이 보여 주는 주소를 그대로 |
 | Claude | `SDAY_MCP_OAUTH_CLAUDE_CLIENT` (ID만) | `https://claude.ai/api/mcp/auth_callback` 고정 |
+| Muse | `SDAY_MCP_OAUTH_MUSE_CLIENT` (ID만) | `https://agent.meta.ai/api/hatch/oauth/callback` 고정 |
 
 ### Claude(claude.ai) 연결
 
@@ -84,21 +85,21 @@ ChatGPT는 인증 서버가 발급자 식별(RFC 9207)을 지원하면 모든 �
 - **연결마다 다른 콜백**(`/connector/oauth/<아이디>`)은 공개 등록하지 않습니다. 누구든 자기 콜백으로 승인 화면을 띄워 다른 사람의 승인으로 일정을 받아 갈 수 있기 때문입니다. 이 콜백을 `SDAY_MCP_OAUTH_REDIRECT`에 넣으면 소유자 본인 연결 하나만 되고, 공개 등록은 열리지 않습니다.
 - ChatGPT가 연결마다 다른 콜백을 보내면 사용자는 연결할 수 없습니다. 그 경우는 보드 소유자가 앱에서 일회용 연결 키를 만드는 방식을 따로 설계해야 합니다. 먼저 샘플 환경에서 ChatGPT가 어느 콜백을 보내는지 확인합니다.
 
-### Muse(Meta) — 콜백 확인 중
+### Muse(Meta)
 
-Muse 쪽에서 확인된 사실입니다(Muse가 직접 알려 준 내용이고 Meta의 공식 문서로 확인한 것은 아닙니다).
+Muse의 "맞춤 커넥터 추가" 화면(서버 주소와 클라이언트 ID 입력)에서 확인된 값입니다.
 
-- MCP 서버를 직접 등록하는 설정 화면이 없습니다. 에이전트가 커스텀 커넥터 클라이언트를 만들어 붙입니다.
-- Streamable HTTP, OAuth 2.0 authorization-code + PKCE, 토큰 인증 방식 `none`을 지원합니다.
-- `resource` 파라미터를 인가, 토큰, 갱신 요청에 모두 보냅니다. S-DAY는 이 값이 서버 주소와 다르면 거절합니다.
-- 고정 클라이언트 ID를 넣는 칸이 없고, RFC 7591 등록 주소(`registration_endpoint`)가 있으면 그것을 먼저 씁니다.
-- 협상하는 프로토콜 버전은 2025-11-25, 2025-06-18, 2025-03-26이고, S-DAY MCP 서버는 세 버전 모두 같은 버전으로 협상됩니다.
+- OAuth 콜백: `https://agent.meta.ai/api/hatch/oauth/callback` (모든 사용자에게 같은 고정 주소)
+- Streamable HTTP, OAuth 2.0 authorization code + PKCE, 토큰 인증 방식 `none`. `resource` 파라미터를 인가, 토큰, 갱신 요청에 보냅니다.
+- 협상 프로토콜 버전: 2025-11-25, 2025-06-18, 2025-03-26 (S-DAY MCP 서버는 세 버전 모두 같은 버전으로 협상됩니다).
 
-**아직 모르는 것은 등록할 때 보내는 `redirect_uris`입니다.** 에이전트가 실행 중에 만든 클라이언트라면 콜백이 `localhost`나 임시 포트처럼 요청마다 바뀔 수 있습니다. 그런 주소는 정확히 일치하는 고정 목록으로 받을 수 없고, 임의 콜백을 열어 두면 누구든 자기 콜백으로 승인을 가로챌 수 있어서 열지 않습니다.
+연결 방법:
 
-확인 방법: 등록이 거절되면 서버가 거절 사유와 요청된 콜백의 프로토콜, 호스트, 경로만 로그 한 줄로 남깁니다(`sday-oauth register refused {...}`). 쿼리, 조각, 인증 정보, 요청 본문, 승인 코드, 토큰, 보드 코드는 남기지 않고 값은 120자까지의 출력 가능한 문자로만 줄입니다. Muse로 연결을 한 번 시도한 뒤 Vercel 런타임 로그에서 이 줄을 찾습니다.
+1. 서버에 `SDAY_MCP_OAUTH_MUSE_CLIENT`를 8~128자(`A-Z a-z 0-9 . _ ~ -`)의 임의 ID로 지정하고 다시 배포합니다. 다른 앱의 ID와 같으면 안 됩니다.
+2. Muse의 맞춤 커넥터 추가 화면에서 서버 주소(`s-day-board.vercel.app`)를 넣고, 클라이언트 ID에 위 값을 넣습니다.
+3. 승인 화면(S-DAY)에서 자기 보드 코드를 입력합니다.
 
-콜백이 확인되고 **모든 사용자에게 같은 하나의 주소**로 확인되면, Claude와 ChatGPT처럼 앱별 고정 클라이언트(`SDAY_MCP_OAUTH_MUSE_CLIENT`)와 정확한 콜백 하나로 추가합니다. 요청마다 달라지는 주소로 확인되면 추가하지 않고, 보드 소유자가 앱에서 일회용 연결 키를 만드는 방식을 따로 설계합니다.
+콜백이 정확히 한 개의 고정 주소라서 Claude와 같은 방식으로 다룹니다. 이 콜백과 정확히 같게 설정된 클라이언트는 공개 동적 등록(`/api/mcp-oauth/register`) 대상이기도 합니다. 다른 호스트, `http`, 다른 경로, 다른 앱의 콜백이 섞인 요청은 모두 거절합니다. Muse가 등록을 거절당하면 서버 로그에 `sday-oauth register refused {...}` 한 줄이 남습니다.
 
 ## 여러 보드와 여러 앱
 
