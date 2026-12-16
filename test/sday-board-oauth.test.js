@@ -35,7 +35,8 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
     $$ select encode(pg_catalog.sha256(pg_catalog.convert_to(upper(regexp_replace(coalesce($1,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') $$;
     create table app.boards(id uuid primary key,code_hash text not null);
     create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
-      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false);
+      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
+      location text, memo text, starred boolean not null default false, done boolean not null default false);
     insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
     insert into app.tasks values
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false),
@@ -43,7 +44,7 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
      ('${A}','3','Hidden test','exam','manual','2026-11-25 03:00Z',null,false,true),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
   await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
@@ -255,14 +256,15 @@ test('one OAuth server serves every board: each board connects, reads and discon
     $$ select encode(pg_catalog.sha256(pg_catalog.convert_to(upper(regexp_replace(coalesce($1,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') $$;
     create table app.boards(id uuid primary key,code_hash text not null);
     create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
-      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false);
+      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
+      location text, memo text, starred boolean not null default false, done boolean not null default false);
     insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
     insert into app.tasks values
      ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false),
      ('${A}','2','LMS test','assignment','canvas','2026-11-25 03:00Z',null,false,false),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
   await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
@@ -366,4 +368,112 @@ test('dynamic client registration: only Claude, only its exact callback, always 
   const chatgptOnly=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'});
   assert.equal(oauthMetadata(chatgptOnly).registration_endpoint,undefined);
   assert.equal((await call(chatgptOnly,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,404);
+});
+
+test('details (location, memo, starred, done) are off by default and on only for a connection that asked',async (t)=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  const longMemo='m'.repeat(600);
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema app;
+    revoke all on schema app from public,anon,authenticated;
+    create function app.hash_code(text) returns text language sql immutable set search_path='' as
+    $$ select encode(pg_catalog.sha256(pg_catalog.convert_to(upper(regexp_replace(coalesce($1,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') $$;
+    create table app.boards(id uuid primary key,code_hash text not null);
+    create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
+      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false,
+      location text, memo text, starred boolean not null default false, done boolean not null default false);
+    insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
+    insert into app.tasks values
+     ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false,'Hall 1','short memo',false,false),
+     ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false,'Room 101','${longMemo}',true,true);
+  `);
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql','20261216150000_mcp_read_details.sql']){
+    await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+  }
+  await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
+
+  const hex=c=>c.repeat(64), challenge='C'.repeat(43);
+  const oauth=async (op,p)=>(await db.query('select public.dday_mcp_oauth($1,$2,$3) as ok',[key,op,JSON.stringify(p)])).rows[0].ok;
+  const events=async token=>(await db.query("select public.dday_mcp_list_events($1,'2026-11-25','2026-11-26','all') as r",[token])).rows[0].r.events;
+  const connect=async (code,binding,seed,token,refreshToken,details)=>{
+    assert.equal(await oauth('approve',{board_code:code,rid:hex(seed),code:hex(seed),binding,challenge,details}),true);
+    return oauth('exchange',{proof:hex(seed),binding,challenge,access:hash(token),refresh:hash(refreshToken)});
+  };
+  const one=hex('1'), two=hex('2');
+  const tA='a'.repeat(64), tB1='b'.repeat(64), tB2='e'.repeat(64), tB1b='f'.repeat(64), tB1c='9'.repeat(64);
+  const keys=list=>Object.keys(list[0]).sort().join(',');
+  const base='all_day,date,end_at,kind,source,start_or_due_at,title';
+
+  // Without the tick, a connection returns only title, date and time.
+  assert.equal(await connect(ownerCode,one,'5',tA,'c'.repeat(64)),true);
+  assert.equal(keys(await events(tA)),base);
+  // Another board's connection with the tick gets its own details, memo cut at 500 characters.
+  assert.equal(await connect(otherCode,one,'6',tB1,'d'.repeat(64),true),true);
+  const [detailed]=await events(tB1);
+  assert.equal(detailed.location,'Room 101');
+  assert.equal(detailed.memo,'m'.repeat(500));
+  assert.equal(detailed.memo_truncated,true);
+  assert.equal(detailed.starred,true);
+  assert.equal(detailed.done,true);
+  // The choice is per app: a second app on the same board, approved without the tick, stays basic.
+  assert.equal(await connect(otherCode,two,'7',tB2,'7'.repeat(64)),true);
+  assert.equal(keys(await events(tB2)),base);
+  assert.equal(detailed.title,'Other board test');
+  // A short memo is not marked truncated, and null fields stay null.
+  assert.equal(await connect(ownerCode,two,'8',tA.replace(/a/g,'1'),'8'.repeat(64),true),true);
+  const [short]=await events(tA.replace(/a/g,'1'));
+  assert.equal(short.memo,'short memo');
+  assert.equal(short.memo_truncated,false);
+  // Anything but an explicit true leaves details off.
+  assert.equal(await connect(otherCode,hex('3'),'4',tB1c,'4'.repeat(64),'yes'),true);
+  assert.equal(keys(await events(tB1c)),base);
+
+  // Refreshing keeps each connection's own choice.
+  assert.equal(await oauth('refresh',{proof:hash('d'.repeat(64)),binding:one,access:hash(tB1b),refresh:hash('2'.repeat(64))}),true);
+  assert.equal((await events(tB1b))[0].location,'Room 101');
+  assert.equal(await oauth('refresh',{proof:hash('7'.repeat(64)),binding:two,access:hash('0'.repeat(64)),refresh:hash('3'.repeat(64))}),true);
+  assert.equal(keys(await events('0'.repeat(64))),base);
+  // Approving the same app again without the tick turns details off for it.
+  assert.equal(await connect(otherCode,one,'1',tB1,'5'.repeat(64)),true);
+  assert.equal(keys(await events(tB1)),base);
+});
+
+test('approval screen offers details as an unchecked opt-in and passes the choice on',async ()=>{
+  const base={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
+    SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
+  const cfg=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  const calls=[];
+  const handler=createOauthHandler(cfg,async (op,p)=>{calls.push({op,p});return true;});
+  const run=async (method,path,{query='',headers={},body}={})=>{
+    const out={headers:{}};
+    const res={setHeader(k,v){out.headers[k]=v;},writeHead(status,h){out.status=status;Object.assign(out.headers,h);return this;},end(text){out.body=text;}};
+    await handler({method,url:path+query,headers:{host:new URL(cfg.issuer).host,...headers},body},res,path);
+    return out;
+  };
+  const query='?'+new URLSearchParams({response_type:'code',client_id:'sday-claude-client',
+    redirect_uri:'https://claude.ai/api/mcp/auth_callback',resource:cfg.resource,
+    code_challenge:'A'.repeat(43),code_challenge_method:'S256',state:'client-state'});
+  const approve=async details=>{
+    const screen=await run('GET','/api/mcp-oauth/authorize',{query});
+    assert.equal(screen.status,200);
+    assert.match(screen.body,/<input type="checkbox" name="details" value="1">/);
+    assert.doesNotMatch(screen.body,/checked/);
+    assert.doesNotMatch(screen.body,/메모 · 링크/);
+    const ticket=/name="ticket" value="([^"]+)"/.exec(screen.body)[1];
+    const cookie=screen.headers['Set-Cookie'].split(';')[0];
+    const form={ticket,board_code:ownerCode,...(details===undefined?{}:{details})};
+    const done=await run('POST','/api/mcp-oauth/authorize',{headers:{origin:cfg.issuer,cookie,'content-type':'application/x-www-form-urlencoded'},body:form});
+    assert.equal(done.status,303);
+    return calls.at(-1);
+  };
+  assert.deepEqual([(await approve('1')).op,calls.at(-1).p.details],['approve',true]);
+  assert.equal((await approve()).p.details,false);
+  assert.equal((await approve('2')).p.details,false);
+  // Disconnecting offers no such option.
+  const revoke=await run('GET','/api/mcp-oauth/revoke');
+  assert.equal(revoke.status,200);
+  assert.doesNotMatch(revoke.body,/name="details"/);
 });
