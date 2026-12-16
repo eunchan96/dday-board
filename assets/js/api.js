@@ -29,11 +29,16 @@ async function post(url, body) {
 }
 
 export const rpc = (name, body) => post(RPC_URL + name, body);
+// 구글 로그인(복구 계정)에서 같은 Supabase 주소와 공개 키를 쓴다
+export const AUTH_BASE = PROJECT;
+export const ANON_KEY = API_KEY;
 export const CALENDAR_FEED_URL = `${PROJECT}/functions/v1/calendar-feed`;
 export const WIDGET_URL = `${PROJECT}/functions/v1/widget`;
 
 export const api = {
   createBoard: () => rpc('dday_create_board'),
+  accountState: code => rpc('dday_account_state', { p_code: code }),
+  accountUnlink: code => rpc('dday_account_unlink', { p_code: code }),
   list: code => rpc('dday_list', { p_code: code }),
   upsert: (code, task) => rpc('dday_upsert', { p_code: code, p_task: task }),
   remove: (code, id) => rpc('dday_delete', { p_code: code, p_id: id }),
