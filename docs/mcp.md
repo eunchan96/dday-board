@@ -66,11 +66,15 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 
 ### Claude(claude.ai) 연결
 
-1. 서버에 `SDAY_MCP_OAUTH_CLAUDE_CLIENT`를 8~128자(`A-Z a-z 0-9 . _ ~ -`)의 임의 ID로 지정하고 다시 배포합니다. 다른 앱의 클라이언트 ID와 같으면 안 됩니다.
-2. claude.ai의 커스텀 커넥터 추가 화면에서 서버 주소로 `/api/mcp` 주소를 넣고, **고급 설정**의 OAuth 클라이언트 ID에 위 ID를 넣습니다. 비밀(secret)은 비워 둡니다(공개 클라이언트, 토큰 인증 방식 `none`).
-3. 승인 화면이 열리면 보드 코드를 입력합니다. 승인 화면에는 연결하는 앱의 이름(Claude)이 표시됩니다.
+사용자는 커스텀 커넥터 추가 화면에서 서버 주소로 `https://<배포 주소>/api/mcp`만 넣으면 됩니다. 고급 설정(OAuth 클라이언트 ID)은 비워 둡니다. Claude가 `/.well-known/oauth-authorization-server`의 `registration_endpoint`(`/api/mcp-oauth/register`)로 스스로 등록합니다. 그 뒤 승인 화면에서 자기 보드 코드를 입력합니다.
 
-참고: S-DAY에는 동적 클라이언트 등록(DCR)이 없어서, 클라이언트 ID를 직접 넣을 수 있는 방식으로만 연결됩니다. 요금제나 조직 설정에 따라 고급 설정이 보이지 않거나 저장되지 않을 수 있습니다. 실제 보드에 쓰기 전에 샘플 환경에서 먼저 확인합니다.
+- 서버에는 `SDAY_MCP_OAUTH_CLAUDE_CLIENT`를 8~128자(`A-Z a-z 0-9 . _ ~ -`)의 임의 ID로 지정합니다. 등록 요청에는 항상 이 고정 ID가 응답으로 돌아갑니다. 다른 앱의 클라이언트 ID와 같으면 안 됩니다. 이 설정이 없으면 등록 주소는 광고되지 않고 404입니다.
+- 등록은 `redirect_uris`가 정확히 `https://claude.ai/api/mcp/auth_callback`일 때만 받습니다. 다른 주소가 하나라도 섞이면 `invalid_redirect_uri`로 거절합니다. 인증 방식, 범위, 클라이언트 이름 같은 나머지 항목은 믿지 않고, 응답은 항상 공개 클라이언트(`none`)와 `sday:read`로 고정입니다.
+- 클라이언트 ID를 직접 넣는 방식(고급 설정)도 계속 됩니다.
+- Claude Code CLI나 데스크톱처럼 `http://localhost` 콜백을 쓰는 클라이언트는 등록이 거절됩니다.
+- ChatGPT는 연결마다 콜백 주소가 달라서 공개 등록을 열지 않았습니다. 열어 두면 누구든 자기 콜백으로 승인 화면을 띄워 다른 사람의 일정을 받아 갈 수 있습니다. ChatGPT는 위 표대로 소유자가 설정한 콜백 하나만 씁니다.
+
+요금제나 조직 설정에 따라 연결 화면 구성이 다를 수 있습니다. 실제 보드에 쓰기 전에 샘플 환경에서 먼저 확인합니다.
 
 ### Muse(Meta)
 

@@ -12,7 +12,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { boardSettings, createOauthDatabase, createOauthHandler } from '../lib/sday-board-oauth.js';
+import { boardSettings, createOauthDatabase, createOauthHandler, oauthMetadata } from '../lib/sday-board-oauth.js';
 import { oauthRoute } from '../lib/sday-oauth-route.js';
 import { createAuthorizer, createDatabaseReader, createMcpHandler, metadata } from '../lib/sday-mcp.js';
 
@@ -311,4 +311,47 @@ test('one OAuth server serves every board: each board connects, reads and discon
   assert.equal(await oauth('revoke',{board_code:otherCode}),true);
   await readFails(tokenB2);
   await readFails(tokenB3);
+});
+
+
+test('dynamic client registration: only Claude, only its exact callback, always the fixed client id',async ()=>{
+  const base={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
+    SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
+  const cfg=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  const call=async (config,method,body,type='application/json')=>{
+    const out={};
+    const res={setHeader(){},writeHead(status){out.status=status;return this;},end(text){out.body=text;}};
+    const path='/api/mcp-oauth/register';
+    await createOauthHandler(config,async()=>false)({method,url:path,headers:{host:new URL(config.issuer).host,'content-type':type},body},res,path);
+    return out;
+  };
+  const callback='https://claude.ai/api/mcp/auth_callback';
+  assert.equal(oauthMetadata(cfg).registration_endpoint,cfg.issuer+'/api/mcp-oauth/register');
+
+  const ok=await call(cfg,'POST',{client_name:'Claude',redirect_uris:[callback],token_endpoint_auth_method:'client_secret_post',scope:'other'});
+  assert.equal(ok.status,201);
+  const registered=JSON.parse(ok.body);
+  assert.equal(registered.client_id,'sday-claude-client');
+  assert.deepEqual(registered.redirect_uris,[callback]);
+  assert.equal(registered.token_endpoint_auth_method,'none');
+  assert.equal(registered.scope,'sday:read');
+  assert.equal(registered.client_secret,undefined);
+  // The same call also works with a raw JSON string body.
+  assert.equal((await call(cfg,'POST',JSON.stringify({redirect_uris:[callback]}))).status,201);
+
+  // Any other callback, alone or mixed in, is refused. So is a missing or malformed request.
+  for(const body of [{redirect_uris:['https://evil.example/cb']},{redirect_uris:[callback,'https://evil.example/cb']},
+    {redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']},{redirect_uris:[]},{redirect_uris:callback},{}]){
+    const refused=await call(cfg,'POST',body);
+    assert.equal(refused.status,400);
+    assert.equal(JSON.parse(refused.body).error,'invalid_redirect_uri');
+  }
+  assert.equal((await call(cfg,'POST','not json')).status,400);
+  assert.equal((await call(cfg,'POST',{redirect_uris:[callback]},'text/plain')).status,400);
+  assert.equal((await call(cfg,'GET')).status,405);
+
+  // Without a Claude client there is nothing to register and nothing advertised.
+  const chatgptOnly=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'});
+  assert.equal(oauthMetadata(chatgptOnly).registration_endpoint,undefined);
+  assert.equal((await call(chatgptOnly,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,404);
 });
