@@ -50,7 +50,7 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 - 인증 제공자 대신 S-DAY의 OAuth 엔드포인트를 쓸 때는 두 MCP 마이그레이션을 파일 순서대로 적용하고 서버에서 `SDAY_MCP_AUTH_MODE=board`를 지정합니다. 기존 JWT 방식과 동시에 활성화하지 않습니다.
 - `SDAY_MCP_RESOURCE`, `SDAY_SUPABASE_URL`, `SDAY_SUPABASE_PUBLISHABLE_KEY`는 위와 동일합니다. 운영 URL과 테스트 URL 및 키를 섞지 않습니다.
 - 비공개 ChatGPT 연결에는 OAuth 제공 클라이언트(public client, token endpoint auth method `none`)를 사용합니다. `SDAY_MCP_OAUTH_CLIENT`에는 이 연결에 등록한 ID, `SDAY_MCP_OAUTH_REDIRECT`에는 ChatGPT가 연결 관리 화면에 표시한 **정확한 HTTPS 콜백**을 넣습니다. 목록을 느슨하게 만들거나 임의 호스트를 허용하지 않습니다. 발견 주소는 `/.well-known/oauth-authorization-server`입니다.
-- `SDAY_MCP_OAUTH_SERVER_KEY`는 서버 전용 32바이트 난수의 소문자 hex입니다. 기존 보드 코드 및 JWT 방식의 DB 키와는 별개입니다. 이 문자열의 SHA-256만 `app.mcp_oauth_config(server_hash, board_id)`에 두고, 보드 소유자가 지정한 보드 하나에만 매핑합니다. 키를 리포지토리, URL, 클라이언트 또는 채팅에 넣지 않습니다.
+- `SDAY_MCP_OAUTH_SERVER_KEY`는 서버 전용 32바이트 난수의 소문자 hex입니다. 기존 보드 코드 및 JWT 방식의 DB 키와는 별개입니다. 이 문자열의 SHA-256만 `app.mcp_oauth_server(server_hash)`에 두며, 이 서버만 `dday_mcp_oauth`를 호출할 수 있다는 증명으로 씁니다. 어느 보드인지는 이 키가 아니라 **승인 화면에 입력한 보드 코드**로 정해집니다. 키를 리포지토리, URL, 클라이언트 또는 채팅에 넣지 않습니다.
 - 최초 승인 코드는 2분 안에 고정 클라이언트·콜백·리소스와 S256 PKCE를 확인한 뒤 한 번만 교환됩니다. 액세스 토큰은 15분, 갱신 토큰은 최대 90일 비활성 기간 뒤 만료됩니다. 갱신 시 이전 액세스 및 갱신 토큰은 폐기됩니다. 암호화된 HTTPS 연결에서만 사용합니다.
 - `/api/mcp-oauth/revoke`에서 보드 코드를 입력하면 이 보드의 승인 코드·액세스 토큰·갱신 토큰을 즉시 무효화합니다. 일반 보드 코드 및 일정에는 영향이 없습니다. 이 설정을 제거할 때는 먼저 이 화면을 통해 연결을 해제합니다.
 - 배포 전 샘플 테스트에는 실제 OAuth 핸들러와 DB 마이그레이션을 함께 실행해 콜백 바꿔치기, 다른 보드의 코드, 인증 코드 및 갱신 토큰 재사용, 만료, 즉시 철회와 직접 입력·LMS 공통 조회를 확인합니다.
@@ -75,3 +75,13 @@ ChatGPT 웹에서 [비공개 MCP 서버 추가 안내](https://developers.openai
 ### Muse(Meta)
 
 공식 문서로 확인하지 못했습니다. 블로그 자료 기준으로는 일반 앱에 직접 MCP 서버를 등록하는 설정이 없고, 대화로 커넥터를 만들게 하는 방식과 Muse Code의 `mcp_servers` 설정이 있다고 합니다. OAuth 지원 여부도 자료마다 다릅니다. 콜백 주소와 클라이언트 ID 입력 방식을 확인한 뒤에 같은 방식(앱별 고정 ID + 정확한 콜백)으로 추가합니다. 확인되기 전에는 허용 호스트에 넣지 않습니다.
+
+
+## 여러 보드와 여러 앱
+
+한 OAuth 서버가 모든 보드를 처리합니다. 승인 화면에서 입력한 보드 코드가 속한 보드에만 토큰이 묶이고, 그 토큰으로는 그 보드의 일정만 읽습니다. 다른 보드의 코드는 다른 보드에 연결됩니다.
+
+- 연결은 보드와 앱(ChatGPT, Claude)마다 따로 저장됩니다. 한 보드에 ChatGPT와 Claude를 함께 연결해도 서로를 끊지 않습니다. 같은 보드에서 같은 앱을 다시 승인하면 이전 연결을 대체합니다.
+- `/api/mcp-oauth/revoke`에서 보드 코드를 입력하면 그 보드에 연결된 모든 앱의 승인 코드, 액세스 토큰, 갱신 토큰이 즉시 무효가 됩니다. 다른 보드에는 영향이 없습니다.
+- 마이그레이션 `20261216120000_mcp_oauth_multi_board.sql`이 보드 하나에 고정된 매핑(`app.mcp_oauth_config`)을 서버 키 테이블(`app.mcp_oauth_server`)로 바꿉니다. 기존 서버 키의 해시를 그대로 옮기므로 배포된 환경변수를 바꿀 필요가 없습니다. 기존에 연결된 토큰은 유지됩니다.
+- 보드 코드는 20자 이상 무작위 값이라 추측이 사실상 불가능하지만, 승인 화면에 시도 횟수 제한은 없습니다. 공개 운영 전에 Vercel 방화벽의 요청 제한을 `/api/mcp-oauth/` 경로에 거는 것을 권장합니다.
