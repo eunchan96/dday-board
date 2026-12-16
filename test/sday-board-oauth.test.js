@@ -14,6 +14,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { boardSettings, createOauthDatabase, createOauthHandler, oauthMetadata } from '../lib/sday-board-oauth.js';
 import { oauthRoute } from '../lib/sday-oauth-route.js';
+import mcpConfig from '../api/mcp-config.js';
 import { createAuthorizer, createDatabaseReader, createMcpHandler, metadata } from '../lib/sday-mcp.js';
 
 const A='11111111-1111-1111-1111-111111111111', B='22222222-2222-2222-2222-222222222222';
@@ -513,4 +514,33 @@ test('approval screen offers details as an unchecked opt-in and passes the choic
   const revoke=await run('GET','/api/mcp-oauth/revoke');
   assert.equal(revoke.status,200);
   assert.doesNotMatch(revoke.body,/name="details"/);
+});
+
+
+test('mcp-config shows the server address and public client ids, never keys',()=>{
+  const env={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
+    SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic',
+    SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client',SDAY_MCP_OAUTH_MUSE_CLIENT:'sday-muse-client'};
+  const call=method=>{
+    const out={};
+    mcpConfig({method},{writeHead(status,h){out.status=status;out.headers=h;return this;},end(text){out.body=text;}});
+    return out;
+  };
+  const keep={};
+  for(const k of Object.keys(env)) keep[k]=process.env[k];
+  Object.assign(process.env,env);
+  try {
+    const ok=call('GET');
+    assert.equal(ok.status,200);
+    const body=JSON.parse(ok.body);
+    assert.equal(body.resource,'https://sday.example/api/mcp');
+    assert.deepEqual(body.clients.map(c=>[c.name,c.client]),[['Claude','sday-claude-client'],['Muse','sday-muse-client']]);
+    assert.doesNotMatch(ok.body,new RegExp(key));
+    assert.doesNotMatch(ok.body,/sb_publishable|database\.example|callback|redirect/);
+    assert.equal(call('POST').status,405);
+    process.env.SDAY_MCP_AUTH_MODE='jwt';
+    assert.equal(call('GET').status,404);
+  } finally {
+    for(const k of Object.keys(env)) { if(keep[k]===undefined) delete process.env[k]; else process.env[k]=keep[k]; }
+  }
 });

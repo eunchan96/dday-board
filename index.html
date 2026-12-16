@@ -195,11 +195,15 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.5"/><rect x="11" y="3.5" width="5.5" height="5.5" rx="1.5"/><rect x="3.5" y="11" width="13" height="5.5" rx="1.5"/></svg>
         <b>위젯</b><span>폰 홈 화면 · 노션</span>
       </button>
+      <button type="button" class="set-tile" data-page="ai">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3v4M13 3v4M5.5 7h9v3a4.5 4.5 0 0 1-9 0V7zM10 14.5V17"/></svg>
+        <b>AI 연결</b><span>ChatGPT · Claude · Muse</span>
+      </button>
       <button type="button" class="set-tile" data-page="device">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2"/><path d="M9 14.5h2"/></svg>
         <b>이 기기</b><span>화면 · 보드 코드 · 백업</span>
       </button>
-    <button type="button" class="set-tile" data-page="feedback">
+    <button type="button" class="set-tile wide" data-page="feedback">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-3.5 3v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z"/></svg>
       <b>피드백</b><span>불편한 점 · 바라는 점</span><i class="nav-dot" id="devNavDot" hidden></i>
     </button>
@@ -237,6 +241,41 @@
             <div class="set-text"><b>오늘 공부</b><span class="set-sub" id="meToday"></span></div></div>
           <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="12" rx="2"/><path d="M3.5 8h13M7 3v3M13 3v3"/></svg></span>
             <div class="set-text"><b>연속 공부</b><span class="set-sub" id="meStreak"></span></div></div>
+        </div>
+      </section>
+      <section class="set-group" data-tab="ai">
+        <h3>AI 연결</h3>
+        <div class="sec-head"><h4>주소</h4></div>
+        <div class="set-card">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1"/></svg></span>
+            <div class="set-text"><b>서버 주소</b><span class="set-sub mb-code" id="aiUrl"></span></div>
+            <div class="set-actions"><button type="button" class="btn sm" id="aiUrlCopy">복사</button></div>
+          </div>
+          <div class="set-row" id="aiMuseRow" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5.5 9V7a4.5 4.5 0 0 1 9 0v2M4.5 9h11v7.5h-11z"/></svg></span>
+            <div class="set-text"><b>Muse 클라이언트 ID</b><span class="set-sub mb-code" id="aiMuseId"></span></div>
+            <div class="set-actions"><button type="button" class="btn sm" id="aiMuseCopy">복사</button></div>
+          </div>
+        </div>
+        <div class="sec-head"><h4>연결 방법</h4></div>
+        <div class="set-card">
+          <div class="set-row stack">
+            <ol class="ai-steps">
+              <li>AI 앱(Claude · ChatGPT · Muse)에서 커스텀(맞춤) 커넥터 추가 화면을 엽니다.</li>
+              <li>위 서버 주소를 붙여 넣습니다. Muse는 클라이언트 ID도 입력합니다. Claude · ChatGPT는 ID를 비워 두면 됩니다.</li>
+              <li>열리는 S-DAY 승인 화면에서 보드 코드를 입력합니다. 보드 코드는 내 프로필에서 복사할 수 있어요.</li>
+              <li>장소 · 메모까지 보여 줄지 승인 화면에서 고릅니다(기본은 꺼짐).</li>
+            </ol>
+          </div>
+        </div>
+        <div class="sec-head"><h4>안내</h4></div>
+        <div class="set-card">
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.5v.5"/></svg></span>
+            <div class="set-text"><b>읽기 전용</b><span class="set-sub">제목 · 과목 · 날짜 · 시각만 읽고, 일정을 고치거나 지우지 못해요. 보드 코드는 AI 앱에 전달되지 않아요.</span></div>
+          </div>
+          <div class="set-row"><span class="ic" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7.5 3.5h-3v13h3M12 6.5l3.5 3.5L12 13.5M15.5 10h-8"/></svg></span>
+            <div class="set-text"><b>연결 해제</b><span class="set-sub">보드 코드를 입력하면 이 보드에 연결된 모든 AI 앱이 한 번에 끊겨요.</span></div>
+            <div class="set-actions"><a class="btn sm" href="/api/mcp-oauth/revoke" target="_blank" rel="noopener">열기</a></div>
+          </div>
         </div>
       </section>
       <section class="set-group" data-tab="lms">

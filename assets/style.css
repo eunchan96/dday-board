@@ -901,7 +901,7 @@ a.notice-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .timer-chip.paused i { animation: none; opacity: 0.5; }
 @keyframes live-pulse { 50% { opacity: 0.35; } }
 
-.study { padding-top: 6px; }
+.study { padding-top: 6px; flex: 1; }          /* 일정의 .layout처럼 남은 높이를 채워 하단 상태줄이 맨 아래에 오게 */
 .sm-icon { width: 30px; height: 30px; }
 .sm-icon svg { width: 16px; height: 16px; }
 .chip-sub { font-weight: 600; font-size: 13px; color: var(--pencil); }
@@ -3057,3 +3057,7 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
   body[data-panel] .screen-bar { margin-bottom: 12px; }
   body[data-panel] #settings.screen { padding-top: 0; }
 }
+
+/* 설정 → AI 연결: 연결 방법 목록 */
+.ai-steps { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; color: var(--ink); }
+.ai-steps li::marker { color: var(--pen); font-weight: 700; }
