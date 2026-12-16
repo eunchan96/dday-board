@@ -11,6 +11,10 @@
     {
       "source": "/embed",
       "destination": "/embed.html"
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/assets/icons/icon-192.png"
     }
   ]
 }
