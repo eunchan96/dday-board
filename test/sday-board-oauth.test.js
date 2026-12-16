@@ -563,3 +563,117 @@ test('mcp-config shows the server address and public client ids, never keys',()=
     for(const k of Object.keys(env)) { if(keep[k]===undefined) delete process.env[k]; else process.env[k]=keep[k]; }
   }
 });
+
+test('account recovery: link a board to a signed-in account, list it, and recover with a new code',async (t)=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  const U1='aaaaaaaa-0000-0000-0000-000000000001', U2='aaaaaaaa-0000-0000-0000-000000000002';
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema extensions;
+    create function extensions.gen_random_bytes(n int) returns bytea language sql volatile as
+      $$ select decode(substr(md5(random()::text||clock_timestamp()::text)||md5(random()::text||clock_timestamp()::text),1,n*2),'hex') $$;
+    create schema auth;
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
+    create schema app;
+    revoke all on schema app from public,anon,authenticated;
+    create function app.hash_code(text) returns text language sql immutable set search_path='' as
+    $$ select encode(pg_catalog.sha256(pg_catalog.convert_to(upper(regexp_replace(coalesce($1,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') $$;
+    create table app.boards(id uuid primary key default gen_random_uuid(),code_hash text not null unique,owner_id uuid,created_at timestamptz not null default now());
+    create table app.tasks(board_id uuid references app.boards, id text, updated_at timestamptz not null default now());
+    create table app.study_profiles(board_id uuid references app.boards, nickname text);
+    create function app.board_for(p_code text) returns uuid language plpgsql stable set search_path='' as $$
+      declare v_id uuid;
+      begin
+        select id into v_id from app.boards where code_hash = app.hash_code(p_code);
+        if v_id is null then raise exception 'invalid_code' using errcode='P0001'; end if;
+        return v_id;
+      end $$;
+    insert into app.boards(id,code_hash) values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
+    insert into app.tasks(board_id,id) values ('${A}','1'),('${A}','2'),('${B}','1');
+    insert into app.study_profiles values ('${A}','뱅');
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20261216200000_account_recovery.sql',import.meta.url),'utf8'));
+  const as=uid=>db.query("select set_config('test.uid',$1,false)",[uid]);
+  const one=async (sql,args=[])=>(await db.query(sql,args)).rows[0];
+
+  // Linking needs a signed-in account and the board's code.
+  await as('');
+  await assert.rejects(db.query('select public.dday_account_link($1)',[ownerCode]),/not_signed_in/);
+  await as(U1);
+  await assert.rejects(db.query('select public.dday_account_link($1)',[unknownCode]),/invalid_code/);
+  assert.deepEqual((await one('select public.dday_account_link($1) as r',[ownerCode])).r,{linked:true});
+  assert.equal((await one('select public.dday_account_state($1) as r',[ownerCode])).r.linked,true);
+  assert.equal((await one('select public.dday_account_state($1) as r',[otherCode])).r.linked,false);
+
+  // One board has one account; one account may have several boards.
+  await as(U2);
+  await assert.rejects(db.query('select public.dday_account_link($1)',[ownerCode]),/board_owned/);
+  await as(U1);
+  await one('select public.dday_account_link($1)',[otherCode]);
+  const listed=(await one('select public.dday_account_boards() as r')).r;
+  assert.deepEqual(listed.map(b=>[b.id,b.tasks,b.nickname]),[[A,2,'뱅'],[B,1,null]]);
+  await as(U2);
+  assert.deepEqual((await one('select public.dday_account_boards() as r')).r,[]);
+
+  // Recovery makes a new code once; the old one stops working, someone else's board cannot be recovered.
+  await assert.rejects(db.query('select public.dday_account_recover($1)',[A]),/not_owner/);
+  await as(U1);
+  const fresh=(await one('select public.dday_account_recover($1) as r',[A])).r;
+  assert.match(fresh,/^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){3}$/);
+  await assert.rejects(db.query('select app.board_for($1)',[ownerCode]),/invalid_code/);
+  assert.equal((await one('select app.board_for($1) as r',[fresh])).r,A);
+  assert.equal((await one('select owner_id from app.boards where id=$1',[A])).owner_id,U1);
+
+  // Unlinking by board code (no sign-in) removes the account link only.
+  assert.equal((await one('select public.dday_account_unlink($1) as r',[fresh])).r.linked,false);
+  assert.equal((await one('select public.dday_account_state($1) as r',[fresh])).r.linked,false);
+  await as(U1);
+  assert.deepEqual((await one('select public.dday_account_boards() as r')).r.map(b=>b.id),[B]);
+});
+
+test('Google sign-in: PKCE challenge, the verifier lives only until the return, errors are not exchanged',async ()=>{
+  const store=new Map();
+  const saved={sessionStorage:globalThis.sessionStorage,location:globalThis.location,history:globalThis.history,fetch:globalThis.fetch};
+  let went;
+  globalThis.sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
+  globalThis.location={origin:'https://sday.example',pathname:'/',hash:'',search:'',assign:u=>{went=u;}};
+  globalThis.history={replaceState(){}};
+  try {
+    const account=await import('../assets/js/account.js');
+    await account.startGoogleLogin('link');
+    const url=new URL(went);
+    assert.equal(url.origin+url.pathname,'https://azwiggxcvmeppkfvdbln.supabase.co/auth/v1/authorize');
+    assert.equal(url.searchParams.get('provider'),'google');
+    assert.equal(url.searchParams.get('redirect_to'),'https://sday.example');
+    assert.equal(url.searchParams.get('code_challenge_method'),'s256');
+    const {verifier,purpose}=JSON.parse(store.get('sday.auth'));
+    assert.equal(purpose,'link');
+    assert.equal(verifier.length,64);
+    assert.equal(url.searchParams.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'));
+
+    // Coming back with a code: exchange it with the stored verifier, then forget the verifier.
+    globalThis.location={...globalThis.location,search:'?code=abc123'};
+    let sent;
+    globalThis.fetch=async (u,init)=>{ sent={u:String(u),body:JSON.parse(init.body)}; return Response.json({access_token:'tok',user:{email:'a@example.com'}}); };
+    assert.deepEqual(await account.finishGoogleLogin(),{purpose:'link',token:'tok',email:'a@example.com'});
+    assert.match(sent.u,/auth\/v1\/token\?grant_type=pkce$/);
+    assert.deepEqual(sent.body,{auth_code:'abc123',code_verifier:verifier});
+    assert.equal(store.has('sday.auth'),false);
+    // A return this browser did not start is ignored (no stored verifier).
+    assert.equal(await account.finishGoogleLogin(),null);
+
+    // An error from Google is reported and nothing is exchanged.
+    store.set('sday.auth',JSON.stringify({verifier:'v',purpose:'link',at:Date.now()}));
+    globalThis.location={...globalThis.location,search:'?error=access_denied&error_description=denied'};
+    sent=undefined;
+    assert.deepEqual(await account.finishGoogleLogin(),{error:'denied'});
+    assert.equal(sent,undefined);
+    // An old attempt expires.
+    store.set('sday.auth',JSON.stringify({verifier:'v',purpose:'recover',at:Date.now()-11*60*1000}));
+    globalThis.location={...globalThis.location,search:'?code=late'};
+    assert.deepEqual(await account.finishGoogleLogin(),{error:'expired'});
+    assert.equal(sent,undefined);
+  } finally { Object.assign(globalThis,saved); }
+});

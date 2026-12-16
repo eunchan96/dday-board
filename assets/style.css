@@ -3066,3 +3066,8 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
 @media (max-width: 640px) {
   .set-list > .set-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* 처음 화면: 코드를 잃어버린 사람을 위한 구글 복구 */
+.connect-recover { display: block; margin: -2px auto 14px; padding: 8px 6px; border: 0; background: none; color: var(--pen); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.connect-recover:hover { text-decoration: underline; }
+.connect-recover[hidden] { display: none; }

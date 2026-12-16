@@ -24,6 +24,7 @@ import {
 import { subjectPicker, taskSubjects, rememberSubject, customSubjects, setCustomSubjects, forgetSubject, addCustomSubject } from './subject-picker.js';
 import { initScrollbar } from './scrollbar.js';
 import { initUi, openChoice, confirmDialog } from './ui.js';
+import { startGoogleLogin, finishGoogleLogin, callAs } from './account.js';
 import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, studySummary, fmtSpent, handleKey as studyKey, loadStudy, setFriendTab, friendsTab, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
 
 const SYNC_INTERVAL = 30000;
@@ -1629,6 +1630,62 @@ async function loadAiGuide() {
     if (r.ok) { aiCfg = await r.json(); paintAi(); }
   } catch { /* 주소만 보여 줌 */ }
 }
+/* ───── 구글 계정 연결 (복구용, 선택) ───── */
+let accountLinked = null;           // null = 아직 모름
+const accountError = e => ({
+  board_owned: '이 보드는 이미 다른 구글 계정에 연결돼 있어요', too_many_boards: '한 계정에는 보드를 20개까지 연결할 수 있어요',
+  invalid_code: '보드 코드를 확인해 주세요', not_owner: '이 계정의 보드가 아니에요', not_signed_in: '구글 로그인이 끝나지 않았어요',
+}[e.message] || '구글 계정 작업을 마치지 못했어요. 잠시 뒤 다시 해 주세요');
+function paintAccount() {
+  const card = $('#acctRow');
+  if (!card) return;
+  card.hidden = isEmbedded;                       // 노션 안에서는 구글 로그인 화면이 열리지 않는다
+  const st = $('#acctState'), btn = $('#acctBtn');
+  btn.hidden = accountLinked === null;
+  if (accountLinked === null) { st.textContent = '불러오는 중…'; return; }
+  st.textContent = accountLinked ? '연결됨 · 코드를 잃으면 첫 화면의 "구글로 보드 찾기"로 되찾아요'
+    : '연결 안 됨 · 연결해 두면 보드 코드를 잃어도 되찾을 수 있어요(선택)';
+  btn.textContent = accountLinked ? '연결 해제' : '구글로 연결';
+}
+async function loadAccount() {
+  accountLinked = null; paintAccount();
+  try { accountLinked = !!(await api.accountState(state.code))?.linked; }
+  catch { $('#acctState').textContent = '상태를 불러오지 못했어요'; return; }
+  paintAccount();
+}
+const loginOrToast = purpose => startGoogleLogin(purpose).catch(() => toast('이 환경에서는 구글 로그인을 쓸 수 없어요'));
+const boardLine = b => `일정 ${b.tasks}개${b.nickname ? ` · ${b.nickname}` : ''}${b.lastEdit ? ` · 최근 수정 ${new Date(b.lastEdit).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}` : ''}`;
+const pickBoard = boards => new Promise(resolve => openChoice({
+  anchor: $('#btnRecover'), title: '되찾을 보드', value: null,
+  options: boards.map(b => ({ value: b.id, label: boardLine(b) })), onPick: id => resolve(boards.find(b => b.id === id)),
+}));
+async function recoverBoard(r) {
+  const boards = await callAs(r.token, 'dday_account_boards', {});
+  if (!boards.length) { toast(`${r.email || '이 구글 계정'}에 연결된 보드가 없어요`); return; }
+  const pick = boards.length === 1 ? boards[0] : await pickBoard(boards);
+  if (!pick) return;
+  if (!await confirmDialog({ title: '이 보드를 되찾을까요?', message: `${boardLine(pick)} · 보드 코드가 새로 만들어지고 이전 코드는 더 쓸 수 없어요.`, confirmText: '되찾기' })) return;
+  const code = await callAs(r.token, 'dday_account_recover', { p_board: pick.id });
+  await connect(code);               // 이 기기에 저장되니, 창을 닫아도 설정 → 내 프로필에서 다시 볼 수 있다
+  if (await confirmDialog({ title: '새 보드 코드', message: `${code} · 다른 기기에서도 이 코드로 열 수 있어요. 안전한 곳에 적어 두세요.`, confirmText: '복사', cancelText: '닫기' }))
+    navigator.clipboard?.writeText(code).then(() => toast('보드 코드를 복사했어요'), () => {});
+}
+async function finishAuthReturn() {
+  let r;
+  try { r = await finishGoogleLogin(); } catch { r = { error: 'network' }; }
+  if (!r) return;
+  if (r.error) { toast('구글 로그인을 끝내지 못했어요'); return; }
+  try {
+    if (r.purpose === 'link') {
+      if (!state.code) { toast('열려 있는 보드가 없어 연결하지 못했어요'); return; }
+      await callAs(r.token, 'dday_account_link', { p_code: state.code });
+      accountLinked = true;
+      openSettings('profile');
+      toast(`구글 계정을 연결했어요${r.email ? ` · ${r.email}` : ''}`);
+    } else if (r.purpose === 'recover') await recoverBoard(r);
+  } catch (e) { toast(accountError(e)); }
+}
+
 async function copyPlain(text, note) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch { /* 노션 안에서는 막힐 수 있음 */ }
@@ -1646,6 +1703,7 @@ function paintSettingsPage() {
   $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== page || (g.id === 'feedbackAdmin' && !fbAdmin); });
   if (page === 'colors') renderColors();
   if (page === 'ai') loadAiGuide();
+  if (page === 'profile') loadAccount();
   renderScreenBar();
   window.scrollTo(0, 0);
 }
@@ -2007,6 +2065,15 @@ function bind() {
   });
   $('#meCodeCopy').addEventListener('click', () => copyPlain(state.code, '보드 코드를 복사했어요 · 다른 사람에게 보여 주지 마세요'));
   $('#meFriendCopy').addEventListener('click', () => copyPlain(studySummary().friendCode, '친구 코드를 복사했어요'));
+  $('#acctBtn').addEventListener('click', async () => {
+    if (accountLinked === false) { loginOrToast('link'); return; }
+    if (accountLinked && await confirmDialog({ title: '구글 계정 연결을 해제할까요?', message: '보드 코드를 잃어버리면 되찾을 수 없게 돼요. 보드의 일정과 기록은 그대로예요.', confirmText: '해제', danger: true })) {
+      try { await api.accountUnlink(state.code); accountLinked = false; paintAccount(); toast('구글 계정 연결을 해제했어요'); }
+      catch (e) { toast(accountError(e)); }
+    }
+  });
+  $('#btnRecover').hidden = isEmbedded;
+  $('#btnRecover').addEventListener('click', () => loginOrToast('recover'));
   $('#aiUrlCopy').addEventListener('click', () => copyPlain($('#aiUrl').textContent, '서버 주소를 복사했어요'));
   $('#aiMuseCopy').addEventListener('click', () => copyPlain($('#aiMuseId').textContent, '클라이언트 ID를 복사했어요'));
   $('#meNick').addEventListener('click', () => { setView('friends'); setFriendTab('me'); });
@@ -2299,6 +2366,7 @@ if (state.code) { pull(); loadLms(); loadColors(); if (storage.get(FB_ADMIN_LOCA
 openTaskFromHash();
 if (hashView === 'friends' && state.code) setView('friends');
 if (/^set(=\w+)?$/.test(hashView) && state.code) setView(hashView);
+finishAuthReturn();                // 구글 로그인에서 돌아온 경우(?code=…)
 
 setInterval(() => {
   if (!state.code) return;
