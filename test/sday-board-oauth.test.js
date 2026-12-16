@@ -222,3 +222,22 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
   assert.equal((await mc.callTool(args)).isError,true);
   assert.equal((await exchange({...refreshBody,refresh_token:tokens.refresh_token})).status,400);
 });
+
+test('OAuth clients: ChatGPT and Claude each get their own exact callback',()=>{
+  const base={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
+    SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
+  const chatgpt={SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'};
+  const both=boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  assert.deepEqual(both.clients.map(c=>c.name),['ChatGPT','Claude']);
+  assert.equal(both.clients[1].redirect,'https://claude.ai/api/mcp/auth_callback');
+  assert.notEqual(both.clients[0].binding,both.clients[1].binding);
+  // Existing ChatGPT-only settings keep the same client, callback and binding.
+  const only=boardSettings({...base,...chatgpt});
+  assert.equal(only.client,'sday-chatgpt-client');
+  assert.equal(only.binding,both.clients[0].binding);
+  // Claude alone is valid; nothing configured, a shared client id, or a foreign host is not.
+  assert.equal(boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'}).clients.length,1);
+  assert.throws(()=>boardSettings(base));
+  assert.throws(()=>boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-chatgpt-client'}));
+  assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://evil.example/connector/oauth/x',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'}));
+});
