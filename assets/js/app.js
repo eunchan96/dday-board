@@ -48,7 +48,7 @@ const ui = {
   screen: null,                                    // 'friends' | 'settings' | null (일정 · 공부)
   settingsPage: null,                              // 설정 화면에서 열어 둔 항목 (null = 항목 고르는 첫 화면)
 };
-const SETTINGS_PAGES = { profile: '내 프로필', colors: '과목', lms: '학교 연동', push: '알림', widget: '위젯', device: '이 기기', feedback: '피드백' };
+const SETTINGS_PAGES = { profile: '내 프로필', colors: '과목', lms: '학교 연동', push: '알림', widget: '위젯', ai: 'AI 연결', device: '이 기기', feedback: '피드백' };
 const FRIEND_TITLES = { rank: '랭킹', list: '친구 목록', add: '친구 신청', me: '개인 설정' };
 
 const isEmbedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -1610,6 +1610,25 @@ function paintMe() {
   $('#meToday').textContent = s.loaded ? fmtSpent(s.today) : '불러오는 중…';
   $('#meStreak').textContent = !s.loaded ? '불러오는 중…' : s.streak > 0 ? `${s.streak}일 연속` : '아직 없어요';
 }
+// 설정 → AI 연결: 서버 주소와 Muse 클라이언트 ID는 서버가 알려 주는 공개 값(없으면 이 주소로 짐작)
+let aiCfg = null;
+// 미리보기 배포에는 서버 설정이 없어서 주소를 못 받을 수 있다. 그래도 안내에는 서비스 주소를 보여 준다
+const AI_SERVER_URL = 'https://s-day-board.vercel.app/api/mcp';
+function paintAi() {
+  $('#aiUrl').textContent = aiCfg?.resource || AI_SERVER_URL;
+  const muse = aiCfg?.clients?.find(c => c.name === 'Muse');
+  $('#aiMuseRow').hidden = !!aiCfg && !muse;          // 불러온 설정에 Muse가 없으면 줄을 숨김
+  $('#aiMuseId').textContent = muse ? muse.client : '불러오지 못했어요 · 잠시 뒤 다시 열어 주세요';
+  $('#aiMuseCopy').hidden = !muse;
+}
+async function loadAiGuide() {
+  paintAi();
+  if (aiCfg) return;
+  try {
+    const r = await fetch('/api/mcp-config', { headers: { Accept: 'application/json' } });
+    if (r.ok) { aiCfg = await r.json(); paintAi(); }
+  } catch { /* 주소만 보여 줌 */ }
+}
 async function copyPlain(text, note) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch { /* 노션 안에서는 막힐 수 있음 */ }
@@ -1626,6 +1645,7 @@ function paintSettingsPage() {
   if (page !== 'profile') hideMeCode();
   $$('#settings .set-group').forEach(g => { g.hidden = g.dataset.tab !== page || (g.id === 'feedbackAdmin' && !fbAdmin); });
   if (page === 'colors') renderColors();
+  if (page === 'ai') loadAiGuide();
   renderScreenBar();
   window.scrollTo(0, 0);
 }
@@ -1987,6 +2007,8 @@ function bind() {
   });
   $('#meCodeCopy').addEventListener('click', () => copyPlain(state.code, '보드 코드를 복사했어요 · 다른 사람에게 보여 주지 마세요'));
   $('#meFriendCopy').addEventListener('click', () => copyPlain(studySummary().friendCode, '친구 코드를 복사했어요'));
+  $('#aiUrlCopy').addEventListener('click', () => copyPlain($('#aiUrl').textContent, '서버 주소를 복사했어요'));
+  $('#aiMuseCopy').addEventListener('click', () => copyPlain($('#aiMuseId').textContent, '클라이언트 ID를 복사했어요'));
   $('#meNick').addEventListener('click', () => { setView('friends'); setFriendTab('me'); });
   $('#themePicker').addEventListener('change', e => setPref('theme', e.target.value));
 
