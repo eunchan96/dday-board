@@ -2976,3 +2976,35 @@ body:has(#viewConnect:not([hidden])) { background: var(--sheet-2); }
 .btn.danger-fill { background: var(--red); border-color: var(--red); color: #fff; }
 @keyframes dlg-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dlg, .dlg-scrim { animation: none; } }
+
+/* 설정 첫 화면: 내 보드 카드 */
+.set-me {
+  grid-column: 1 / -1; padding: 18px; border-radius: 24px; background: var(--sheet);
+  box-shadow: 0 1px 2px rgba(25, 31, 40, 0.04), 0 0 0 1px color-mix(in srgb, var(--rule) 70%, transparent);
+}
+.me-head { display: flex; align-items: center; gap: 12px; }
+.me-av {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--pen-soft); color: var(--pen); font-size: 18px; font-weight: 800;
+}
+.me-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.me-id b { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-id span { font-size: 13px; color: var(--pencil); }
+#meNick[hidden], .me-row[hidden], .me-ic[hidden] { display: none; }
+.me-rows { display: grid; gap: 6px; margin-top: 14px; }
+.me-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 14px; border-radius: 14px; background: var(--sheet-2); }
+.me-row > span { flex: none; width: 58px; font-size: 13px; font-weight: 700; color: var(--pencil); }
+.me-row code {
+  flex: 1; min-width: 0; font: 600 14px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.2px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.me-ic {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; color: var(--pencil); cursor: pointer;
+}
+.me-ic:hover { background: var(--sheet); color: var(--ink); }
+.me-ic[aria-pressed="true"] { color: var(--pen); }
+.me-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.me-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.me-chip { padding: 5px 10px; border-radius: 999px; background: var(--sheet-2); color: var(--pencil); font-size: 13px; font-weight: 700; }
+.me-chip.on { background: var(--pen-soft); color: var(--pen); }

@@ -12,12 +12,12 @@ import { PGlite } from '@electric-sql/pglite';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { boardSettings, createOauthDatabase, createOauthHandler } from '../lib/sday-board-oauth.js';
+import { boardSettings, createOauthDatabase, createOauthHandler, oauthMetadata } from '../lib/sday-board-oauth.js';
 import { oauthRoute } from '../lib/sday-oauth-route.js';
 import { createAuthorizer, createDatabaseReader, createMcpHandler, metadata } from '../lib/sday-mcp.js';
 
 const A='11111111-1111-1111-1111-111111111111', B='22222222-2222-2222-2222-222222222222';
-const ownerCode='ABCDE-FGHJK-LMNPR-STUVW', otherCode='VWUTS-RPNML-KJHGF-EDCBA';
+const ownerCode='ABCDE-FGHJK-LMNPR-STUVW', otherCode='VWUTS-RPNML-KJHGF-EDCBA', unknownCode='ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ';
 const key=randomBytes(32).toString('hex');
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const scope='sday:read';
@@ -43,13 +43,13 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
      ('${A}','3','Hidden test','exam','manual','2026-11-25 03:00Z',null,false,true),
      ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
   `);
-  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql']){
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql']){
     await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
   }
-  await db.query("insert into app.mcp_oauth_config values ($1,decode($2,'hex'))",[A,hash(key)]);
+  await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
   // Dedicated database client, with the same anonymous privileges as PostgREST.
   await db.exec('set role anon');
-  await assert.rejects(db.exec('select * from app.mcp_oauth_config'),e=>e.code==='42501');
+  await assert.rejects(db.exec('select * from app.mcp_oauth_server'),e=>e.code==='42501');
   await assert.rejects(db.exec("select app.dday_mcp_list_events_unchecked('','2026-11-25','2026-11-26','all')"),e=>e.code==='42501');
   let calls=0;
   const dataFetch=async (url,init)=>{
@@ -166,8 +166,8 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
   assert.equal((await submit('authorize',sameJar,ownerCode,'https://other.example')).status,403);
   assert.equal((await submit('authorize',pending,ownerCode,'null')).status,403);
   assert.equal((await submit('authorize',{...pending,cookie:''},ownerCode)).status,403);
-  assert.equal((await submit('authorize',pending,otherCode)).status,403);
-  const legacyWrongBoard=await submit('authorize',sameJar,otherCode);
+  assert.equal((await submit('authorize',pending,unknownCode)).status,403);
+  const legacyWrongBoard=await submit('authorize',sameJar,unknownCode);
   assert.equal(legacyWrongBoard.status,403);
   assert.match(await legacyWrongBoard.text(),/보드 코드 또는 승인 요청을 확인/);
   const jsSubmit=(proof,from=origin,fetchSite='same-origin')=>fetcher(cfg.issuer+'/api/mcp-oauth/authorize',{
@@ -217,7 +217,7 @@ test('board code approval, SDK PKCE and read-only data, rotation and immediate r
   tokens=await currentRefresh.json();
   assert.equal((await mc.callTool(args)).isError,undefined);
   const revokeForm=await screen(cfg.issuer+'/api/mcp-oauth/revoke');
-  assert.equal((await submit('revoke',revokeForm,otherCode)).status,403);
+  assert.equal((await submit('revoke',revokeForm,unknownCode)).status,403);
   assert.equal((await submit('revoke',revokeForm,ownerCode)).status,200);
   assert.equal((await mc.callTool(args)).isError,true);
   assert.equal((await exchange({...refreshBody,refresh_token:tokens.refresh_token})).status,400);
@@ -240,4 +240,130 @@ test('OAuth clients: ChatGPT and Claude each get their own exact callback',()=>{
   assert.throws(()=>boardSettings(base));
   assert.throws(()=>boardSettings({...base,...chatgpt,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-chatgpt-client'}));
   assert.throws(()=>boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://evil.example/connector/oauth/x',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'}));
+});
+
+
+test('one OAuth server serves every board: each board connects, reads and disconnects on its own',async (t)=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema app;
+    revoke all on schema app from public,anon,authenticated;
+    create function app.hash_code(text) returns text language sql immutable set search_path='' as
+    $$ select encode(pg_catalog.sha256(pg_catalog.convert_to(upper(regexp_replace(coalesce($1,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') $$;
+    create table app.boards(id uuid primary key,code_hash text not null);
+    create table app.tasks(board_id uuid references app.boards, id text, title text, kind text, source text,
+      due timestamptz, end_at timestamptz, all_day boolean not null default false, hidden boolean not null default false);
+    insert into app.boards values ('${A}',app.hash_code('${ownerCode}')),('${B}',app.hash_code('${otherCode}'));
+    insert into app.tasks values
+     ('${A}','1','Manual test','exam','manual','2026-11-25 02:00Z',null,false,false),
+     ('${A}','2','LMS test','assignment','canvas','2026-11-25 03:00Z',null,false,false),
+     ('${B}','1','Other board test','exam','manual','2026-11-25 02:00Z',null,false,false);
+  `);
+  for(const name of ['20261125153000_mcp_read_events.sql','20261125154000_mcp_board_oauth.sql','20261216120000_mcp_oauth_multi_board.sql']){
+    await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+  }
+  await db.query("insert into app.mcp_oauth_server values (decode($1,'hex'))",[hash(key)]);
+
+  const hex=c=>c.repeat(64), challenge='C'.repeat(43);
+  const oauth=async (op,p,server=key)=>(await db.query('select public.dday_mcp_oauth($1,$2,$3) as ok',[server,op,JSON.stringify(p)])).rows[0].ok;
+  const titles=async token=>(await db.query("select public.dday_mcp_list_events($1,'2026-11-25','2026-11-26','all') as r",[token])).rows[0].r.events.map(e=>e.title);
+  const readFails=token=>assert.rejects(titles(token),e=>e.code==='42501');
+  // Connect one app to one board: approve with the board code, then exchange the code.
+  const connect=async (code,binding,seed,access,refresh)=>{
+    const proof=hex(seed);
+    assert.equal(await oauth('approve',{board_code:code,rid:proof,code:proof,binding,challenge}),true);
+    return oauth('exchange',{proof,binding,challenge,access:hash(access),refresh:hash(refresh)});
+  };
+  const bindOne=hex('1'), bindTwo=hex('2');
+  const tokenA='a'.repeat(64), tokenB='b'.repeat(64), tokenB2='e'.repeat(64), tokenB3='f'.repeat(64);
+
+  // Only the OAuth server may call it; an unknown board code never connects.
+  assert.equal(await oauth('approve',{board_code:ownerCode,rid:hex('3'),code:hex('4'),binding:bindOne,challenge},hex('9')),false);
+  assert.equal(await oauth('approve',{board_code:unknownCode,rid:hex('3'),code:hex('4'),binding:bindOne,challenge}),false);
+
+  // Two boards, each with its own code, read only their own events.
+  assert.equal(await connect(ownerCode,bindOne,'5',tokenA,'c'.repeat(64)),true);
+  assert.equal(await connect(otherCode,bindOne,'6',tokenB,'d'.repeat(64)),true);
+  assert.deepEqual(await titles(tokenA),['Manual test','LMS test']);
+  assert.deepEqual(await titles(tokenB),['Other board test']);
+
+  // Disconnecting one board leaves the other connected.
+  assert.equal(await oauth('revoke',{board_code:unknownCode}),false);
+  assert.equal(await oauth('revoke',{board_code:ownerCode}),true);
+  await readFails(tokenA);
+  assert.deepEqual(await titles(tokenB),['Other board test']);
+
+  // Refresh follows the refresh token to its own board and retires the old access token.
+  assert.equal(await oauth('refresh',{proof:hash('d'.repeat(64)),binding:bindOne,access:hash(tokenB2),refresh:hash('9'.repeat(64))}),true);
+  await readFails(tokenB);
+  assert.deepEqual(await titles(tokenB2),['Other board test']);
+  // A refresh token is bound to its app and cannot be replayed once used.
+  assert.equal(await oauth('refresh',{proof:hash('d'.repeat(64)),binding:bindOne,access:hash(tokenB3),refresh:hash('8'.repeat(64))}),false);
+  assert.equal(await oauth('refresh',{proof:hash('9'.repeat(64)),binding:bindTwo,access:hash(tokenB3),refresh:hash('8'.repeat(64))}),false);
+
+  // A second app on the same board connects without disconnecting the first.
+  assert.equal(await connect(otherCode,bindTwo,'7',tokenB3,'7'.repeat(64)),true);
+  assert.deepEqual(await titles(tokenB2),['Other board test']);
+  assert.deepEqual(await titles(tokenB3),['Other board test']);
+  assert.equal(await oauth('revoke',{board_code:otherCode}),true);
+  await readFails(tokenB2);
+  await readFails(tokenB3);
+});
+
+
+test('dynamic client registration: only Claude, only its exact callback, always the fixed client id',async ()=>{
+  const base={SDAY_MCP_AUTH_MODE:'board',SDAY_MCP_RESOURCE:'https://sday.example/api/mcp',SDAY_SUPABASE_URL:'https://database.example',
+    SDAY_MCP_OAUTH_SERVER_KEY:key,SDAY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
+  const cfg=boardSettings({...base,SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  const call=async (config,method,body,type='application/json')=>{
+    const out={};
+    const res={setHeader(){},writeHead(status){out.status=status;return this;},end(text){out.body=text;}};
+    const path='/api/mcp-oauth/register';
+    await createOauthHandler(config,async()=>false)({method,url:path,headers:{host:new URL(config.issuer).host,'content-type':type},body},res,path);
+    return out;
+  };
+  const callback='https://claude.ai/api/mcp/auth_callback';
+  assert.equal(oauthMetadata(cfg).registration_endpoint,cfg.issuer+'/api/mcp-oauth/register');
+
+  const ok=await call(cfg,'POST',{client_name:'Claude',redirect_uris:[callback],token_endpoint_auth_method:'client_secret_post',scope:'other'});
+  assert.equal(ok.status,201);
+  const registered=JSON.parse(ok.body);
+  assert.equal(registered.client_id,'sday-claude-client');
+  assert.deepEqual(registered.redirect_uris,[callback]);
+  assert.equal(registered.token_endpoint_auth_method,'none');
+  assert.equal(registered.scope,'sday:read');
+  assert.equal(registered.client_secret,undefined);
+  // The same call also works with a raw JSON string body.
+  assert.equal((await call(cfg,'POST',JSON.stringify({redirect_uris:[callback]}))).status,201);
+
+  // Any other callback, alone or mixed in, is refused. So is a missing or malformed request.
+  for(const body of [{redirect_uris:['https://evil.example/cb']},{redirect_uris:[callback,'https://evil.example/cb']},
+    {redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']},{redirect_uris:[]},{redirect_uris:callback},{}]){
+    const refused=await call(cfg,'POST',body);
+    assert.equal(refused.status,400);
+    assert.equal(JSON.parse(refused.body).error,'invalid_redirect_uri');
+  }
+  assert.equal((await call(cfg,'POST','not json')).status,400);
+  assert.equal((await call(cfg,'POST',{redirect_uris:[callback]},'text/plain')).status,400);
+  assert.equal((await call(cfg,'GET')).status,405);
+
+  // ChatGPT is registrable only through its fixed platform callback, and each app gets its own client id.
+  const platform='https://chatgpt.com/connector_platform_oauth_redirect';
+  const both=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:platform,SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client',
+    SDAY_MCP_OAUTH_CLAUDE_CLIENT:'sday-claude-client'});
+  assert.equal(oauthMetadata(both).registration_endpoint,both.issuer+'/api/mcp-oauth/register');
+  const viaChatgpt=await call(both,'POST',{redirect_uris:[platform]});
+  assert.equal(viaChatgpt.status,201);
+  assert.equal(JSON.parse(viaChatgpt.body).client_id,'sday-chatgpt-client');
+  assert.equal(JSON.parse((await call(both,'POST',{redirect_uris:[callback]})).body).client_id,'sday-claude-client');
+  assert.equal((await call(both,'POST',{redirect_uris:[platform,callback]})).status,400);
+  assert.equal((await call(both,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,400);
+
+  // Without any fixed-callback client there is nothing to register and nothing advertised.
+  const chatgptOnly=boardSettings({...base,SDAY_MCP_OAUTH_REDIRECT:'https://chatgpt.com/connector/oauth/example-flow',SDAY_MCP_OAUTH_CLIENT:'sday-chatgpt-client'});
+  assert.equal(oauthMetadata(chatgptOnly).registration_endpoint,undefined);
+  assert.equal((await call(chatgptOnly,'POST',{redirect_uris:['https://chatgpt.com/connector/oauth/example-flow']})).status,404);
 });

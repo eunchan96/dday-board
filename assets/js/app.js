@@ -24,7 +24,7 @@ import {
 import { subjectPicker, taskSubjects, rememberSubject, customSubjects, setCustomSubjects, forgetSubject, addCustomSubject } from './subject-picker.js';
 import { initScrollbar } from './scrollbar.js';
 import { initUi, openChoice, confirmDialog } from './ui.js';
-import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, handleKey as studyKey, loadStudy, setFriendTab, friendsTab, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
+import { initStudy, onShowStudy, render as renderStudy, startFor, timerSummary, studySummary, fmtSpent, handleKey as studyKey, loadStudy, setFriendTab, friendsTab, onShowFriends, renderFriendsScreen, stopFromNotice } from './study.js';
 
 const SYNC_INTERVAL = 30000;
 
@@ -944,6 +944,7 @@ function renderLms() {
   $('#tokenSettingsLink').href = `${origin}/profile/settings`;
   $('#plannerUrl').textContent = $('#plannerUrl').textContent.replace(/^https:\/\/[^/]+/, origin);
   $('#lmsNavDot').hidden = !l.error && !l.kcuError;
+  paintMe();
   // 숭실사이버대
   $('#btnKcuOpen').textContent = kcuEditing ? '닫기' : l.kcu ? '다시 연결' : '연결';
   $('#btnKcuClear').hidden = !l.kcu;
@@ -1189,6 +1190,7 @@ function renderPush() {
   $('#pushLeadsRow').disabled = push.busy;
   $('#pushTestRow').hidden = !on;
   $('#pushLeadsValue').textContent = leadText(push.leads);
+  paintMe();
 }
 
 function leadText(leads) {
@@ -1571,6 +1573,40 @@ function deleteFromPanel() {
 let codeShown = false;
 const mask = c => `${c.slice(0, 5)}-•••••-•••••-${c.slice(-5)}`;
 
+// 설정 첫 화면 위쪽의 "내 보드" 카드: 닉네임 · 보드 코드(가림) · 친구 코드 · 상태 요약
+let meShown = false, meHideTimer = null;
+function hideMeCode() { meShown = false; clearTimeout(meHideTimer); }
+function paintMe() {
+  if (!$('#setMe') || $('#settings').hidden) return;     // 설정 화면이 열려 있을 때만
+  const s = studySummary();
+  const nick = s.nickname;
+  $('#meAv').textContent = nick ? [...nick][0] : 'S';
+  $('#meName').textContent = nick || '내 보드';
+  $('#meSub').textContent = nick ? '내 프로필' : 'S-DAY 보드';
+  $('#meNick').hidden = !!nick || !s.loaded;
+  const has = !!state.code;
+  $('#meCode').textContent = !has ? '이 기기엔 코드가 없어요' : meShown ? state.code : mask(state.code);
+  $('#meCodeShow').hidden = !has;
+  $('#meCodeCopy').hidden = !has;
+  $('#meCodeShow').setAttribute('aria-label', meShown ? '보드 코드 숨기기' : '보드 코드 보기');
+  $('#meCodeShow').setAttribute('aria-pressed', meShown ? 'true' : 'false');
+  $('#meFriendRow').hidden = !s.friendCode;
+  $('#meFriend').textContent = s.friendCode;
+  const l = state.lms, school = !!(l.connected || l.kcu);
+  const pushOn = pushSupport() === 'ok' && push.subscribed;
+  const chips = [[school ? '학교 연동됨' : '학교 미연동', school], [pushOn ? '알림 켜짐' : '알림 꺼짐', pushOn]];
+  if (s.loaded) {
+    chips.push([`오늘 ${fmtSpent(s.today)}`, s.today > 0]);
+    if (s.streak > 0) chips.push([`${s.streak}일 연속`, true]);
+  }
+  $('#meChips').replaceChildren(...chips.map(([text, on]) => h('span', { class: on ? 'me-chip on' : 'me-chip' }, text)));
+}
+async function copyPlain(text, note) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { /* 노션 안에서는 막힐 수 있음 */ }
+  toast(ok ? note : '복사하지 못했어요. 코드를 보이게 한 뒤 직접 복사해 주세요');
+}
+
 // 설정은 화면: 첫 화면은 항목 상자(2열), 항목을 누르면 그 항목만
 const normalizePage = tab => { tab = { cal: 'push' }[tab] || tab; return SETTINGS_PAGES[tab] ? tab : null; };
 function paintSettingsPage() {
@@ -1598,7 +1634,7 @@ function closeSettings() { setView(state.prefs.mode === 'study' ? studyTab() : s
 function openSettings(tab) {
   colorScope = undefined; groupEdit = null; colorOpen = null;
   ui.settingsPage = typeof tab === 'string' ? normalizePage(tab) : null;
-  codeShown = false;
+  codeShown = false; hideMeCode();
   $('#codeText').value = mask(state.code);
   $('#btnShowCode').textContent = '보기';
   ['#feedMsg', '#tokenMsg', '#kcuMsg', '#lmsMsg', '#importMsg', '#copyMsg'].forEach(s => { $(s).textContent = ''; });
@@ -1609,6 +1645,8 @@ function openSettings(tab) {
   renderView();
   paintSettingsPage();
   loadLms(); loadPush(); loadCalendar(); loadWidget(); loadFeedbackAdmin();
+  paintMe();
+  loadStudy().then(paintMe);
 }
 
 // 복사: 잘 되면 누른 버튼이 잠깐 "복사됨 ✓"으로 바뀜 (아래 안내 줄 없이). 막히면 글자를 골라 두고 안내
@@ -1915,6 +1953,15 @@ function bind() {
     $('#btnShowCode').textContent = codeShown ? '숨기기' : '보기';
   });
   $('#btnCopyCode').addEventListener('click', () => copyText(state.code, $('#codeText'), $('#copyMsg'), $('#btnCopyCode')));
+  $('#meCodeShow').addEventListener('click', () => {
+    const next = !meShown;
+    hideMeCode();
+    if (next) { meShown = true; meHideTimer = setTimeout(() => { meShown = false; paintMe(); }, 15000); }
+    paintMe();
+  });
+  $('#meCodeCopy').addEventListener('click', () => copyPlain(state.code, '보드 코드를 복사했어요 · 다른 사람에게 보여 주지 마세요'));
+  $('#meFriendCopy').addEventListener('click', () => copyPlain(studySummary().friendCode, '친구 코드를 복사했어요'));
+  $('#meNick').addEventListener('click', () => { setView('friends'); setFriendTab('me'); });
   $('#themePicker').addEventListener('change', e => setPref('theme', e.target.value));
 
   $('#btnFeedSave').addEventListener('click', async () => {
