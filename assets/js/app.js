@@ -1643,9 +1643,10 @@ function paintAccount() {
   const st = $('#acctState'), btn = $('#acctBtn');
   btn.hidden = accountLinked === null;
   if (accountLinked === null) { st.textContent = '불러오는 중…'; return; }
-  st.textContent = accountLinked ? '연결됨 · 코드를 잃으면 첫 화면의 "구글로 보드 찾기"로 되찾아요'
-    : '연결 안 됨 · 연결해 두면 보드 코드를 잃어도 되찾을 수 있어요(선택)';
-  btn.textContent = accountLinked ? '연결 해제' : '구글로 연결';
+  st.textContent = '코드를 잃어도 이 계정으로 되찾아요';
+  btn.textContent = accountLinked ? '연결됨' : '연결';
+  btn.classList.toggle('linked', accountLinked);
+  btn.title = accountLinked ? '누르면 연결을 해제해요' : '';
 }
 async function loadAccount() {
   accountLinked = null; paintAccount();

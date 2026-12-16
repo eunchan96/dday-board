@@ -119,6 +119,8 @@ kbd {
 .btn.ghost { background: transparent; border-color: transparent; color: var(--pencil); }
 .btn.ghost:hover { background: var(--sheet-2); color: var(--ink); }
 .btn.danger { color: var(--red); }
+.btn.linked { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.btn.linked:hover { border-color: var(--green); }
 .btn.icon { width: 36px; padding: 0; }
 
 input[type=text], input[type=password], input[type=search], input[type=date], input[type=time], textarea {
