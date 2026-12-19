@@ -1631,26 +1631,28 @@ async function loadAiGuide() {
   } catch { /* 주소만 보여 줌 */ }
 }
 /* ───── 구글 · 카카오 계정 연결 (복구용, 선택) ───── */
-let accountLinked = null;           // null = 아직 모름
+let accountProviders = null;        // null = 아직 모름, 아니면 연결된 로그인 종류 목록(['google', 'kakao'])
 const accountError = e => ({
-  board_owned: '이 보드는 이미 다른 계정에 연결돼 있어요', too_many_boards: '한 계정에는 보드를 20개까지 연결할 수 있어요',
-  invalid_code: '보드 코드를 확인해 주세요', not_owner: '이 계정의 보드가 아니에요', not_signed_in: '로그인이 끝나지 않았어요',
+  board_owned: '이 보드에는 같은 종류의 다른 계정이 이미 연결돼 있어요', too_many_boards: '한 계정에는 보드를 20개까지 연결할 수 있어요',
+  invalid_code: '보드 코드를 확인해 주세요', not_owner: '이 계정의 보드가 아니에요', not_signed_in: '로그인이 끝나지 않았어요', unsupported_provider: '이 로그인 방식은 쓸 수 없어요',
 }[e.message] || '계정 작업을 마치지 못했어요. 잠시 뒤 다시 해 주세요');
 function paintAccount() {
   const card = $('#acctRow');
   if (!card) return;
   card.hidden = isEmbedded;                       // 노션 안에서는 로그인 화면이 열리지 않는다
-  const st = $('#acctState'), btn = $('#acctBtn');
-  btn.hidden = accountLinked === null;
-  if (accountLinked === null) { st.textContent = '불러오는 중…'; return; }
-  st.textContent = '코드를 잃어도 이 계정으로 되찾아요';
-  btn.textContent = accountLinked ? '연결됨' : '연결';
-  btn.classList.toggle('linked', accountLinked);
-  btn.title = accountLinked ? '누르면 연결을 해제해요' : '';
+  const st = $('#acctState');
+  card.querySelectorAll('[data-provider]').forEach(btn => {
+    const on = !!accountProviders?.includes(btn.dataset.provider);
+    btn.hidden = accountProviders === null;
+    btn.textContent = on ? '연결됨' : '연결';
+    btn.classList.toggle('linked', on);
+    btn.title = on ? '누르면 연결을 해제해요' : '';
+  });
+  st.textContent = accountProviders === null ? '불러오는 중…' : '코드를 잃어도 이 계정으로 되찾아요';
 }
 async function loadAccount() {
-  accountLinked = null; paintAccount();
-  try { accountLinked = !!(await api.accountState(state.code))?.linked; }
+  accountProviders = null; paintAccount();
+  try { accountProviders = (await api.accountState(state.code))?.providers || []; }
   catch { $('#acctState').textContent = '상태를 불러오지 못했어요'; return; }
   paintAccount();
 }
@@ -1684,7 +1686,7 @@ async function finishAuthReturn() {
     if (r.purpose === 'link') {
       if (!state.code) { toast('열려 있는 보드가 없어 연결하지 못했어요'); return; }
       await callAs(r.token, 'dday_account_link', { p_code: state.code });
-      accountLinked = true;
+      accountProviders = null;
       openSettings('profile');
       toast(`계정을 연결했어요${r.email ? ` · ${r.email}` : ''}`);
     } else if (r.purpose === 'recover') await recoverBoard(r);
@@ -2071,11 +2073,15 @@ function bind() {
   });
   $('#meCodeCopy').addEventListener('click', () => copyPlain(state.code, '보드 코드를 복사했어요 · 다른 사람에게 보여 주지 마세요'));
   $('#meFriendCopy').addEventListener('click', () => copyPlain(studySummary().friendCode, '친구 코드를 복사했어요'));
-  $('#acctBtn').addEventListener('click', async () => {
-    if (accountLinked === false) { loginOrToast('link', $('#acctBtn')); return; }
-    if (accountLinked && await confirmDialog({ title: '계정 연결을 해제할까요?', message: '보드 코드를 잃어버리면 되찾을 수 없게 돼요. 계정 정보(이메일)는 삭제되고, 보드의 일정과 기록은 그대로예요.', confirmText: '해제', danger: true })) {
-      try { await api.accountUnlink(state.code); accountLinked = false; paintAccount(); toast('계정 연결을 해제했어요'); }
-      catch (e) { toast(accountError(e)); }
+  $('#acctRow').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-provider]');
+    if (!btn || accountProviders === null) return;
+    const provider = btn.dataset.provider, label = PROVIDERS[provider];
+    if (!accountProviders.includes(provider)) { startLogin(provider, 'link').catch(() => toast('이 환경에서는 로그인을 쓸 수 없어요')); return; }
+    const only = accountProviders.length === 1;
+    if (await confirmDialog({ title: `${label} 연결을 해제할까요?`, message: `${only ? '보드 코드를 잃어버리면 되찾을 수 없게 돼요. ' : '다른 계정은 그대로 연결돼 있어요. '}${label} 계정 정보(이메일)는 삭제되고, 보드의 일정과 기록은 그대로예요.`, confirmText: '해제', danger: true })) {
+      try { accountProviders = (await api.accountUnlink(state.code, provider))?.providers || []; paintAccount(); toast(`${label} 연결을 해제했어요`); }
+      catch (err) { toast(accountError(err)); }
     }
   });
   $('#btnRecover').hidden = isEmbedded;

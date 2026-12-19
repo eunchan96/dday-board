@@ -564,10 +564,10 @@ test('mcp-config shows the server address and public client ids, never keys',()=
   }
 });
 
-test('account recovery: link a board to a signed-in account, list it, and recover with a new code',async (t)=>{
+test('account recovery: Google and Kakao can both be linked to a board, either one lists and recovers it, unlinking is per provider',async (t)=>{
   const db=new PGlite();
   t.after(()=>db.close());
-  const U1='aaaaaaaa-0000-0000-0000-000000000001', U2='aaaaaaaa-0000-0000-0000-000000000002';
+  const U1='aaaaaaaa-0000-0000-0000-000000000001', U2='aaaaaaaa-0000-0000-0000-000000000002', U3='aaaaaaaa-0000-0000-0000-000000000003';
   await db.exec(`
     create role anon;
     create role authenticated;
@@ -576,7 +576,9 @@ test('account recovery: link a board to a signed-in account, list it, and recove
       $$ select decode(substr(md5(random()::text||clock_timestamp()::text)||md5(random()::text||clock_timestamp()::text),1,n*2),'hex') $$;
     create schema auth;
     create table auth.users(id uuid primary key);
-    insert into auth.users values ('${U1}'),('${U2}');
+    create table auth.identities(user_id uuid references auth.users on delete cascade, provider text, last_sign_in_at timestamptz default now(), created_at timestamptz default now());
+    insert into auth.users values ('${U1}'),('${U2}'),('${U3}');
+    insert into auth.identities(user_id,provider) values ('${U1}','google'),('${U2}','kakao'),('${U3}','google');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
     create schema app;
     revoke all on schema app from public,anon,authenticated;
@@ -596,54 +598,66 @@ test('account recovery: link a board to a signed-in account, list it, and recove
     insert into app.tasks(board_id,id) values ('${A}','1'),('${A}','2'),('${B}','1');
     insert into app.study_profiles values ('${A}','뱅');
   `);
-  await db.exec(await readFile(new URL('../supabase/migrations/20261216200000_account_recovery.sql',import.meta.url),'utf8'));
-  await db.exec(await readFile(new URL('../supabase/migrations/20261219100000_account_forget.sql',import.meta.url),'utf8'));
+  const sql=name=>readFile(new URL(`../supabase/migrations/${name}`,import.meta.url),'utf8');
+  await db.exec(await sql('20261216200000_account_recovery.sql'));
+  await db.exec(await sql('20261219100000_account_forget.sql'));
+  // A board linked before providers existed (owner_id only) is carried over by the providers migration.
+  await db.exec(`update app.boards set owner_id='${U1}' where id='${A}'`);
+  await db.exec(await sql('20261219120000_account_providers.sql'));
   const as=uid=>db.query("select set_config('test.uid',$1,false)",[uid]);
   const one=async (sql,args=[])=>(await db.query(sql,args)).rows[0];
+  const users=async()=>(await db.query('select id from auth.users order by id')).rows.map(r=>r.id);
+  const state=async code=>(await one('select public.dday_account_state($1) as r',[code])).r;
+  assert.deepEqual(await state(ownerCode),{linked:true,providers:['google']});
+  assert.deepEqual(await state(otherCode),{linked:false,providers:[]});
 
-  // Linking needs a signed-in account and the board's code.
+  // Linking needs a signed-in account and the board's code; the sign-in kind is read from the account itself.
   await as('');
-  await assert.rejects(db.query('select public.dday_account_link($1)',[ownerCode]),/not_signed_in/);
+  await assert.rejects(db.query('select public.dday_account_link($1)',[otherCode]),/not_signed_in/);
   await as(U1);
   await assert.rejects(db.query('select public.dday_account_link($1)',[unknownCode]),/invalid_code/);
-  assert.deepEqual((await one('select public.dday_account_link($1) as r',[ownerCode])).r,{linked:true});
-  assert.equal((await one('select public.dday_account_state($1) as r',[ownerCode])).r.linked,true);
-  assert.equal((await one('select public.dday_account_state($1) as r',[otherCode])).r.linked,false);
+  assert.deepEqual((await one('select public.dday_account_link($1) as r',[otherCode])).r,{linked:true,provider:'google'});
+  assert.deepEqual(await state(otherCode),{linked:true,providers:['google']});
 
-  // One board has one account; one account may have several boards.
-  await as(U2);
+  // One Google and one Kakao account per board: a second Google account is refused, a Kakao one is welcome.
+  await as(U3);
   await assert.rejects(db.query('select public.dday_account_link($1)',[ownerCode]),/board_owned/);
+  await as(U2);
+  assert.deepEqual((await one('select public.dday_account_link($1) as r',[ownerCode])).r,{linked:true,provider:'kakao'});
+  assert.deepEqual(await state(ownerCode),{linked:true,providers:['google','kakao']});
+
+  // Each account sees its own boards.
+  const ids=async()=>(await one('select public.dday_account_boards() as r')).r.map(b=>b.id);
   await as(U1);
-  await one('select public.dday_account_link($1)',[otherCode]);
   const listed=(await one('select public.dday_account_boards() as r')).r;
   assert.deepEqual(listed.map(b=>[b.id,b.tasks,b.nickname]),[[A,2,'뱅'],[B,1,null]]);
   await as(U2);
-  assert.deepEqual((await one('select public.dday_account_boards() as r')).r,[]);
+  assert.deepEqual(await ids(),[A]);
+  await as(U3);
+  assert.deepEqual(await ids(),[]);
 
-  // Recovery makes a new code once; the old one stops working, someone else's board cannot be recovered.
+  // Recovery makes a new code once (either linked account can do it); the old code stops working; strangers cannot.
   await assert.rejects(db.query('select public.dday_account_recover($1)',[A]),/not_owner/);
-  await as(U1);
+  await as(U2);
   const fresh=(await one('select public.dday_account_recover($1) as r',[A])).r;
   assert.match(fresh,/^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){3}$/);
   await assert.rejects(db.query('select app.board_for($1)',[ownerCode]),/invalid_code/);
   assert.equal((await one('select app.board_for($1) as r',[fresh])).r,A);
-  assert.equal((await one('select owner_id from app.boards where id=$1',[A])).owner_id,U1);
 
-  // Unlinking by board code (no sign-in) removes the account link only.
-  assert.equal((await one('select public.dday_account_unlink($1) as r',[fresh])).r.linked,false);
-  assert.equal((await one('select public.dday_account_state($1) as r',[fresh])).r.linked,false);
-  await as(U1);
-  assert.deepEqual((await one('select public.dday_account_boards() as r')).r.map(b=>b.id),[B]);
+  // Unlinking by board code (no sign-in) is per provider. An account record goes away with its last board.
+  await assert.rejects(db.query('select public.dday_account_unlink($1,$2)',[fresh,'evil']),/unsupported_provider/);
+  assert.deepEqual((await one('select public.dday_account_unlink($1,$2) as r',[fresh,'google'])).r,{linked:true,providers:['kakao']});
+  assert.deepEqual(await users(),[U1,U2,U3]);                       // U1 still has board B
+  assert.deepEqual((await one('select public.dday_account_unlink($1,$2) as r',[fresh,'kakao'])).r,{linked:false,providers:[]});
+  assert.deepEqual(await users(),[U1,U3]);                           // U2 had only board A
 
-  // The account record goes away with its last link; a sign-in that never linked is forgotten, one with a board is kept.
-  const users=async()=>(await db.query('select id from auth.users order by id')).rows.map(r=>r.id);
-  assert.deepEqual(await users(),[U1,U2]);
-  await as(U2);
+  // A sign-in that never linked is forgotten; one with a board is kept.
+  await as(U3);
   assert.deepEqual((await one('select public.dday_account_forget() as r')).r,{forgotten:true});
   assert.deepEqual(await users(),[U1]);
   await as(U1);
   assert.deepEqual((await one('select public.dday_account_forget() as r')).r,{forgotten:false});
-  assert.equal((await one('select public.dday_account_unlink($1) as r',[otherCode])).r.linked,false);
+  assert.deepEqual((await one('select public.dday_account_unlink($1) as r',[otherCode])).r,{linked:false,providers:[]});   // no provider = all
   assert.deepEqual(await users(),[]);
   assert.equal((await one('select count(*)::int as n from app.boards')).n,2);
   await as('');
