@@ -40,8 +40,8 @@ export function toIcs(tasks: Task[], now = new Date()) {
   for (const t of tasks) {
     const exam = t.kind === "exam";
     const start = new Date(t.due);
-    // 과제는 마감 시각에 30분짜리, 시험은 시작~끝(없으면 1시간)
-    const end = exam && t.endAt ? new Date(t.endAt) : new Date(start.getTime() + (exam ? 60 : 30) * 60000);
+    // 과제는 마감 시각에 30분짜리, 시험은 시작~끝(없으면 1시간), 기타 일정은 끝나는 시각이 있으면 시작~끝
+    const end = (exam || t.kind === "etc") && t.endAt ? new Date(t.endAt) : new Date(start.getTime() + (exam ? 60 : 30) * 60000);
     const head = exam ? "[시험] " : t.kind === "etc" ? (t.done ? "[완료] " : "") : t.done ? "[완료] " : t.missing ? "[미제출] " : "[마감] ";
     const desc = [t.subject, t.memo, t.link].filter(Boolean).join("\n");
     lines.push(

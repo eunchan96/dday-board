@@ -19,6 +19,10 @@ data class Task(
     val label: String = title,
     /** 마감 날짜 yyyy-MM-dd (한국 시간) */
     val day: String = "",
+    /** 종일 일정 (시각 없음) */
+    val allDay: Boolean = false,
+    /** 마감이 아닌 기타 일정 (휴강 · 약속 등). 이런 일정만 시각을 보여 준다 */
+    val event: Boolean = false,
 )
 
 data class Timer(
@@ -124,6 +128,8 @@ object Api {
                         etcColor = if (t.isNull("c")) null else t.optString("c"),
                         label = t.optString("label").ifBlank { t.optString("title") },
                         day = t.optString("d"),
+                        allDay = t.optBoolean("allDay", false),
+                        event = t.optBoolean("event", false),
                     )
                 )
             }

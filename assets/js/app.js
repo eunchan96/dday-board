@@ -10,7 +10,7 @@ import { pushSupport, pushStatus, enablePush, disablePush, setLeads, testPush, L
 import { errText, api, CALENDAR_FEED_URL, WIDGET_URL } from './api.js';
 import {
   $, $$, h, fmtDate, fmtDuration, fmtClock, subjectColor, setSubjects, startOfDay, addDays,
-  startOfWeek, toDateInput, toTimeInput, DAY, isExam, groupOf, timeRange, dday,
+  startOfWeek, toDateInput, toTimeInput, DAY, isExam, isEvent, groupOf, timeRange, dday,
   semesterOf, semesterKey, semesterLabel, parseSemesterKey, semesterRange, taskSemesterKey, fmtSize, displayTitle,
   setSubjectColors, customColorOf, SUBJECT_PALETTE, setSubjectOrder, orderSubjects,
   setSubjectShorts, subjectShortOf, setEtcTypes, etcTypes, savedEtcTypes, ETC_DEFAULT_COLOR, VIDEO_TYPE, isLecture, hiddenInList,
@@ -556,7 +556,7 @@ function renderNext() {
   const now = new Date();
   const byDue = (a, b) => new Date(a.due) - new Date(b.due);
   const scoped = scopedTasks();
-  const assignments = scoped.filter(t => !isExam(t) && !hiddenInList(t));
+  const assignments = scoped.filter(t => !isExam(t) && !isEvent(t) && !hiddenInList(t));   // 마감이 있는 것만 (기타 일정은 제외)
   const pending = assignments.filter(t => !t.done);
   const upcoming = pending.filter(t => new Date(t.due) >= now).sort(byDue);
   const over = pending.length - upcoming.length;
@@ -1323,6 +1323,7 @@ function setKind(kind, { isNew }) {
   ui.kind = kind;
   const exam = kind === 'exam';
   $('#panel').classList.toggle('is-exam', exam);
+  $('#panel').classList.toggle('is-etc', kind === 'etc');
   $$('#kindPicker button').forEach(b => b.setAttribute('aria-checked', b.dataset.kind === kind || (kind === 'todo' && b.dataset.kind === 'etc') ? 'true' : 'false'));
   const name = exam ? '시험' : kind === 'todo' ? '할 일' : kind === 'etc' ? '일정' : '과제';
   $('#panelTitle').textContent = isNew ? `새 ${name}` : `${name} 수정`;
@@ -1331,16 +1332,31 @@ function setKind(kind, { isNew }) {
   $('#fMemo').placeholder = exam ? '시험 범위, 준비물' : '메모';
   renderDoneBtn();
   // 새로 만들 때 시각 기본값만 템플릿에 맞춤 (사용자가 바꾼 값은 유지)
-  // 시험 말고는 '종일'도 (휴강처럼 시각이 없는 일정)
-  setTimePresets('fTime', exam ? ['09:00', '10:30', '12:00', '13:30', '15:00', '16:30'] : [ALL_DAY, '09:00', '12:00', '18:00', '23:59']);
+  // 기타는 마감이 아니라 일정이라 '종일'(시각 없음)이 기본이고, 몇 시 일정이면 끝나는 시각도 고를 수 있음
+  const etc = kind === 'etc';
+  setTimePresets('fTime', exam ? ['09:00', '10:30', '12:00', '13:30', '15:00', '16:30']
+    : etc ? [ALL_DAY, '09:00', '12:00', '15:00', '18:00'] : ['09:00', '12:00', '18:00', '23:59']);
+  setTimePresets('fEnd', etc ? ['10:00', '12:00', '15:00', '18:00', '21:00'] : []);
   if (exam && $('#fTime').value === ALL_DAY) setField('fTime', '10:30');
   if (isNew) {
     const t = $('#fTime').value;
     if (exam && (t === '23:59' || !t)) setField('fTime', '10:30');
-    if (!exam && t === '10:30') setField('fTime', '23:59');
+    if (etc && (t === '23:59' || t === '10:30' || !t)) setField('fTime', ALL_DAY);
+    if (!exam && !etc && (t === '10:30' || t === ALL_DAY)) setField('fTime', '23:59');
   }
   if (exam && !$('#fEnd').value) autoEnd(60);
+  // 시험에서 자동으로 채운 끝 시각은 다른 종류로 바꿀 때 비움
+  if (!exam && ui.endAuto && $('#fEnd').value) { ui.settingEnd = true; setField('fEnd', ''); ui.settingEnd = false; }
+  syncEndUI();
   renderDurations();
+}
+
+// 끝나는 시각 칸: 시험은 늘, 기타는 시각을 골랐을 때만 (종일이면 없음)
+function syncEndUI() {
+  const timed = /^\d/.test($('#fTime').value);
+  const show = ui.kind === 'exam' || (ui.kind === 'etc' && timed);
+  $('#panel').classList.toggle('show-end', show);
+  if (ui.kind === 'etc' && !timed && $('#fEnd').value) { ui.settingEnd = true; setField('fEnd', ''); ui.settingEnd = false; }
 }
 
 /* ───── 기타 종류 고르기 · 추가 · 수정 (상세 패널 안) ───── */
@@ -1423,7 +1439,7 @@ function openPanel(task, presetDay, kind) {
   subjPick.set(task ? task.subject || '' : (state.prefs.subject || ''));
   const due = task ? new Date(task.due) : (presetDay ? new Date(presetDay) : addDays(startOfDay(new Date()), 7));
   $('#fDate').value = toDateInput(due);
-  $('#fTime').value = task ? (task.allDay ? ALL_DAY : toTimeInput(due)) : '23:59';
+  $('#fTime').value = task ? (task.allDay ? ALL_DAY : toTimeInput(due)) : (kind === 'etc' ? ALL_DAY : '23:59');
   ui.endAuto = !(task && task.endAt);
   $('#fStar').checked = !!(task && task.starred);
   $('#fDone').checked = !!(task && task.done);
@@ -1524,12 +1540,13 @@ function savePanel() {
   if (!title) { msg.textContent = ui.kind === 'exam' ? '시험 이름을 적어 주세요' : ui.kind === 'todo' ? '할 일을 적어 주세요' : '과제명을 적어 주세요'; $('#fTitle').focus(); return; }
   if (!$('#fDate').value) { msg.textContent = '날짜를 골라 주세요'; $('#fDateBtn').focus(); return; }
   const allDay = $('#fTime').value === ALL_DAY && ui.kind !== 'exam';
+  const etcKind = ui.kind === 'etc';
   const due = new Date(`${$('#fDate').value}T${allDay ? '23:59:59' : ($('#fTime').value || '23:59')}`);
-  if (isNaN(due)) { msg.textContent = '마감 날짜를 다시 확인해 주세요'; return; }
+  if (isNaN(due)) { msg.textContent = ui.kind === 'etc' || ui.kind === 'exam' ? '날짜와 시각을 다시 확인해 주세요' : '마감 날짜를 다시 확인해 주세요'; return; }
   const isNew = !ui.editingId;
   const exam = ui.kind === 'exam';
   let endAt = null;
-  if (exam && $('#fEnd').value) {
+  if ((exam || (etcKind && !allDay)) && $('#fEnd').value) {
     const end = new Date(`${$('#fDate').value}T${$('#fEnd').value}`);
     // 자동으로 채운 끝 시각이 하루를 넘겨 잘렸으면(예: 23:59 시작) 끝 시각 없이 저장
     if (end <= due && !ui.endAuto) { msg.textContent = '끝나는 시각이 시작보다 빨라요'; $('#fEndBtn').focus(); return; }
@@ -2261,6 +2278,7 @@ function bind() {
   // 시간 선택 연동
   $('#fTime').addEventListener('change', () => {
     if (ui.kind === 'exam' && (ui.endAuto || !$('#fEnd').value)) autoEnd(ui.examLength || 60);
+    syncEndUI();
     renderDurations();
   });
   $('#fEnd').addEventListener('change', () => {
