@@ -2459,8 +2459,8 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 /* ═════ 글자 크기 단계: 11(작은 글) · 13(보조) · 14(본문) · 16(소제목) · 18(제목) ═════ */
 
 /* ═════ 버튼 위계: 주 버튼(채움) > 보통(옅은 바탕) > 글자만(ghost) ═════ */
-.btn:not(.primary):not(.ghost):not(.danger) { background: var(--sheet-2); border-color: transparent; }
-.btn:not(.primary):not(.ghost):not(.danger):hover { background: color-mix(in srgb, var(--ink) 8%, var(--sheet-2)); border-color: transparent; }
+.btn:not(.primary):not(.ghost):not(.danger):not(.danger-fill) { background: var(--sheet-2); border-color: transparent; }
+.btn:not(.primary):not(.ghost):not(.danger):not(.danger-fill):hover { background: color-mix(in srgb, var(--ink) 8%, var(--sheet-2)); border-color: transparent; }
 
 /* ═════ 터치 화면: 누르는 칸은 44px 안팎 ═════ */
 @media (pointer: coarse) {
