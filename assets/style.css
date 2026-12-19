@@ -785,7 +785,7 @@ body { background-image: none; }
 }
 .when .pick::after { display: none; }
 .when-sep { color: var(--pencil-2); }
-.panel:not(.is-exam) .when-sep { display: none; }
+.panel:not(.show-end) .end-field { display: none; }
 .panel .quick-dates { margin-top: 0; }
 .panel-note { display: flex; gap: 10px; align-items: center; padding: 8px 12px; }
 .submission .sub-head { font-weight: 700; color: var(--green); }

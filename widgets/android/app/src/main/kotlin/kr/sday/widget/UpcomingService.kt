@@ -76,7 +76,9 @@ class UpcomingService : RemoteViewsService() {
             } else {
                 // 런처가 줄을 재사용하므로 '일정이 없어요'에서 바꾼 색 · 숨긴 막대를 매번 되돌림
                 v.setViewVisibility(R.id.bar, View.VISIBLE)
-                v.setTextViewText(R.id.label, t.label)
+                // 몇 시 일정이면 시각을 앞에 (종일 · 마감 있는 항목은 그대로)
+                val clock = if (t.event && !t.allDay) t.due.atZone(SEOUL).toLocalTime().let { "%02d:%02d ".format(it.hour, it.minute) } else ""
+                v.setTextViewText(R.id.label, clock + t.label)
                 pal.paint(v, R.id.label, "setTextColor", if (t.missing) R.color.red else R.color.ink, always = true)
                 val light = CalendarDraw.baseColor(Palette.themed(ctx, false), t.kind, t.etcColor)
                 val dark = CalendarDraw.baseColor(Palette.themed(ctx, true), t.kind, t.etcColor)

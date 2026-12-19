@@ -26,6 +26,11 @@ const note = text => { root.replaceChildren(el('p', 'msg', text)); };
 
 function ddayText(t, now) {
   const due = new Date(t.due), ms = due - now;
+  // 마감이 아닌 기타 일정: 남은 시간 대신 종일 / 시작 시각 (끝나는 시각이 있으면 끝날 때까지 "진행 중")
+  if (t.event) {
+    if (ms < 0) return t.endAt && now < new Date(t.endAt) ? '진행 중' : '지남';
+    return t.allDay ? '종일' : `${pad(due.getHours())}:${pad(due.getMinutes())}`;
+  }
   if (t.kind === 'exam' && ms < 0) return '시험 중';
   if (ms < 0) return '지남';
   if (ms < 864e5) { const h = Math.floor(ms / 36e5); return h ? `${h}시간` : `${Math.max(1, Math.floor(ms / 6e4))}분`; }

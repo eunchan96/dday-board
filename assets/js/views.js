@@ -2,7 +2,7 @@
 
 import {
   h, dday, fmtDate, fmtShort, fmtDuration, displayTitle, groupOf, GROUPS, subjectColor,
-  startOfDay, addDays, sameDay, dayKey, WEEK, isExam, examOver, timeRange, shortSubject, etcLabel, etcColor, shortLabel, isLecture,
+  startOfDay, addDays, sameDay, dayKey, WEEK, isExam, isEvent, examOver, timeRange, shortSubject, etcLabel, etcColor, shortLabel, isLecture,
 } from './util.js';
 
 const ICON_STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z"/></svg>';
@@ -36,7 +36,7 @@ export function taskRow(t, ctx, { compact = false } = {}) {
   // 남은 시간은 이틀 안일 때만 (그 밖에는 오른쪽 D-day로 충분)
   let remain = null;
   if (!t.done) {
-    if (t.allDay) remain = null;
+    if (t.allDay || isEvent(t)) remain = null;   // 종일 · 기타 일정은 "마감까지" 개념이 아니라 남은 시간을 안 보여 줌
     else if (exam && info.ms < 0) remain = examOver(t, now) ? null : '지금 시험 중';
     else if (info.ms >= 0 && info.ms < 2 * 864e5) remain = `${fmtDuration(info.ms)} 남음`;
   }
@@ -61,7 +61,7 @@ export function taskRow(t, ctx, { compact = false } = {}) {
     t.kind === 'todo' && !isLecture(t) ? h('span', { class: 'todo-word' }, '할 일') : null,
     t.kind === 'etc' || isLecture(t) ? h('span', { class: 'etc-word', style: { '--e': etcColor(t) } }, etcLabel(t)) : null,
     !compact && t.subject && displayTitle(t) === t.title ? h('span', { class: 'subj' }, t.subject) : null,
-    exam ? h('span', null, `${fmtShort(due, false)} ${timeRange(t)}`) : h('span', null, t.allDay ? `${fmtShort(due, false)} 종일` : fmtShort(due)),
+    exam || isEvent(t) || t.allDay ? h('span', null, `${fmtShort(due, false)} ${timeRange(t)}`) : h('span', null, fmtShort(due)),
     exam && t.location ? h('span', { class: 'place' }, t.location) : null,
     remain ? h('span', { class: 'remain' }, remain) : null,
     !compact && t.done ? submissionLine(t) : null,
@@ -189,7 +189,7 @@ export function renderCalendar(root, tasks, ctx) {
       // 시험은 시작 시각을 앞에 (폰에서는 좁아서 시각은 빼고), 과목은 줄임말로
       const label = isExam(t) ? [h('span', { class: 'pill-time' }, `${timeRange(t).split('–')[0]} `), shortLabel(t)] : shortLabel(t);
       const etc = t.kind === 'etc' || isLecture(t);
-      const tip = [etc ? etcLabel(t) : null, t.subject, t.title, isExam(t) ? timeRange(t) : null, t.location].filter(Boolean).join(' · ');
+      const tip = [etc ? etcLabel(t) : null, t.subject, t.title, isExam(t) || isEvent(t) ? timeRange(t) : null, t.location].filter(Boolean).join(' · ');
       const k = isExam(t) ? 'exam' : etc ? 'etc' : t.kind === 'todo' ? 'todo' : 'assignment';
       cell.append(h('span', {
         class: `cal-pill k-${k}${t.done ? ' is-done' : ''}`, title: tip,

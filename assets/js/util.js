@@ -46,6 +46,10 @@ export function fmtDuration(ms) {
 }
 
 export const isExam = t => t.kind === 'exam';
+// 마감이 아닌 기타 일정 (휴강 · 약속 등). 기타의 '할 일'은 마감이 있어서 제외
+export const isEvent = t => t.kind === 'etc' && t.etcType !== 'todo';
+// 일정이 끝났는지 (끝나는 시각이 있으면 그때, 없으면 시작 시각 기준. 종일은 그날 끝)
+export const eventOver = (t, now = new Date()) => now >= new Date(t.endAt || t.due);
 
 /* ───── 학기 ─────
    1학기: 3월 2일 ~ 8월 31일 (여름방학 포함)
@@ -83,8 +87,9 @@ export function examOver(t, now = new Date()) {
   return now >= end;
 }
 
-// "10:30–12:00" 또는 "10:30"
+// "10:30–12:00" 또는 "10:30" (종일은 "종일")
 export function timeRange(t) {
+  if (t.allDay) return '종일';
   const s = new Date(t.due);
   const start = `${pad(s.getHours())}:${pad(s.getMinutes())}`;
   if (!t.endAt) return start;
@@ -100,11 +105,14 @@ export function dday(task, now = new Date()) {
   if (isExam(task) && ms < 0) {
     return examOver(task, now) ? { label: '끝남', level: 'done', ms } : { label: '시험 중', level: 'urgent', ms };
   }
-  if (ms < 0 && task.kind === 'etc') return { label: '지남', level: 'done', ms };   // 기타(휴강 등)는 지나면 끝난 일정
+  if (isEvent(task) && ms < 0) {
+    return eventOver(task, now) ? { label: '지남', level: 'done', ms } : { label: '진행 중', level: 'urgent', ms };
+  }
+  if (ms < 0 && task.kind === 'etc') return { label: '지남', level: 'done', ms };   // 기타 할 일 등은 지나면 끝난 일정
   if (ms < 0) return { label: task.missing ? '미제출' : '지남', level: 'over', ms };
   const diff = Math.round((startOfDay(due) - startOfDay(now)) / DAY);
   return {
-    label: diff === 0 ? 'D-DAY' : `D-${diff}`,
+    label: diff === 0 ? (isEvent(task) ? '오늘' : 'D-DAY') : `D-${diff}`,
     level: ms <= DAY ? 'urgent' : diff <= 3 ? 'soon' : 'normal',
     ms,
   };
@@ -125,7 +133,7 @@ export function groupOf(task, now = new Date()) {
   if (task.done) return 'done';
   const due = new Date(task.due);
   if (isExam(task) && due < now) return examOver(task, now) ? 'done' : 'today';   // 지난 시험은 완료 쪽으로
-  if (due < now) return task.kind === 'etc' ? 'done' : 'over';
+  if (due < now) return task.kind === 'etc' ? (isEvent(task) && !eventOver(task, now) ? 'today' : 'done') : 'over';
   const today = startOfDay(now);
   const d = startOfDay(due);
   if (sameDay(d, today)) return 'today';
