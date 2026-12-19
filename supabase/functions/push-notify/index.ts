@@ -53,13 +53,15 @@ export function message(t: Due, now = new Date()) {
   const left = remaining(due.getTime() - now.getTime());
   const exam = t.kind === "exam";
   const ev = !!t.event;
+  // 기타 일정: "30분 전"처럼 몇 분 · 몇 시간 전이면 시각은 제목으로 충분해서 빼고, 하루 이상 전일 때만 날짜 · 시각(종일은 "종일")을 적는다
+  const eventWhen = left.endsWith("일") ? (t.allDay ? `${day} 종일` : `${day} ${time} 시작`) : "";
   const head = exam ? `시험 ${left} 전` : ev ? `일정 ${left} 전` : `마감 ${left} 전`;
   const where = exam && t.location ? ` · ${t.location}` : "";
   // 시험은 "중간고사"만으로는 모르니 과목명을 앞에
   const name = exam && t.subject && !t.title.includes(t.subject) ? `${t.subject} ${t.title}` : t.title;
   return {
     title: `${head} · ${name}`,
-    body: `${t.subject ? `${t.subject} · ` : ""}${ev && t.allDay ? `${day} 종일` : `${day} ${time}${exam || ev ? " 시작" : " 마감"}`}${where}`,
+    body: [t.subject, ev ? eventWhen : `${day} ${time}${exam ? " 시작" : " 마감"}`].filter(Boolean).join(" · ") + where,
     tag: `task-${t.taskId}`,
     url: `${APP_URL}#task=${encodeURIComponent(t.taskId)}`,
   };
