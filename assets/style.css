@@ -795,8 +795,9 @@ body { background-image: none; }
 .done-btn:hover { filter: brightness(1.06); }
 .done-btn.is-done { background: transparent; border-color: var(--rule); color: var(--pencil); }
 .panel-foot .done-btn + .btn.primary { min-width: 72px; }
-.panel.is-exam .when .pick-date { flex-basis: 100%; }
-.panel.is-exam .when .pick-time { flex: 1 1 0; }
+.panel.is-exam .when .pick-date, .panel.show-end .when .pick-date { flex-basis: 100%; }   /* 끝나는 시각 칸이 있으면 날짜는 윗줄, 시각 ~ 시각은 아랫줄 */
+.panel.is-exam .when .pick-time, .panel.show-end .when .pick-time { flex: 1 1 0; }
+.when .pick { white-space: nowrap; }
 
 /* ───── 공지 ───── */
 .notice-btn { position: relative; }

@@ -81,10 +81,14 @@ function place(box, anchor) {
   box.style.top = `${top}px`;
 }
 
+let openedAt = 0;        // 열린 시각 (폰에서 열자마자 생기는 스크롤 · 크기 변화로 바로 닫히지 않게)
+let openWidth = 0;
 function open(id) {
   if (openFor === id) { close(); return; }
   close(false);
   openFor = id;
+  openedAt = Date.now();
+  openWidth = window.innerWidth;
   const f = FIELDS[id];
   const box = $('picker');
   const btn = $(f.button);
@@ -94,7 +98,7 @@ function open(id) {
   if (f.type === 'date') renderDate(box, id); else renderTime(box, id);
   place(box, btn);
   const first = box.querySelector('[data-autofocus]') || box.querySelector('button');
-  if (first) first.focus();
+  if (first) first.focus({ preventScroll: true });
 }
 
 /* ───── 달력 ───── */
@@ -273,7 +277,14 @@ export function initPickers() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && pickerOpen()) { e.stopPropagation(); close(); }
   }, true);
-  window.addEventListener('resize', () => close(false));
-  document.addEventListener('scroll', e => { if (pickerOpen() && !$('picker').contains(e.target)) close(false); }, true);
+  // 폰에서는 키보드가 내려가거나 주소창이 접히면서 크기 · 스크롤 이벤트가 열자마자 오므로,
+  // 열린 직후 잠깐과 가로 폭이 그대로인 크기 변화는 무시한다
+  window.addEventListener('resize', () => {
+    if (!pickerOpen() || Date.now() - openedAt < 600 || window.innerWidth === openWidth) return;
+    close(false);
+  });
+  document.addEventListener('scroll', e => {
+    if (pickerOpen() && Date.now() - openedAt > 600 && !$('picker').contains(e.target)) close(false);
+  }, true);
   refreshPickLabels();
 }
