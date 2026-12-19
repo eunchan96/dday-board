@@ -600,6 +600,9 @@ a.lms-tag:hover { color: var(--pen); border-color: var(--pen); }
 .pk-digits span { color: var(--pencil-2); }
 .pk-dial { display: block; width: 232px; margin: 0 auto; touch-action: none; cursor: pointer; user-select: none; }
 .pk-dial:focus-visible { outline: 2px solid var(--pen); outline-offset: 4px; border-radius: 50%; }
+.pk-dial:focus:not(:focus-visible) { outline: none; }
+/* 폰에서 누르는 동안 브라우저가 기본으로 칠하는 주황색 네모(탭 하이라이트)를 끔 */
+.picker, .picker * { -webkit-tap-highlight-color: transparent; }
 .pk-dial .face { fill: var(--sheet-2); }
 .pk-dial .hand { stroke: var(--pen); stroke-width: 2; }
 .pk-dial .pivot { fill: var(--pen); }
