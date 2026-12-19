@@ -604,6 +604,7 @@ test('account recovery: Google and Kakao can both be linked to a board, either o
   // A board linked before providers existed (owner_id only) is carried over by the providers migration.
   await db.exec(`update app.boards set owner_id='${U1}' where id='${A}'`);
   await db.exec(await sql('20261219120000_account_providers.sql'));
+  await db.exec(await sql('20261219140000_account_same_user.sql'));
   const as=uid=>db.query("select set_config('test.uid',$1,false)",[uid]);
   const one=async (sql,args=[])=>(await db.query(sql,args)).rows[0];
   const users=async()=>(await db.query('select id from auth.users order by id')).rows.map(r=>r.id);
@@ -630,7 +631,8 @@ test('account recovery: Google and Kakao can both be linked to a board, either o
   const ids=async()=>(await one('select public.dday_account_boards() as r')).r.map(b=>b.id);
   await as(U1);
   const listed=(await one('select public.dday_account_boards() as r')).r;
-  assert.deepEqual(listed.map(b=>[b.id,b.tasks,b.nickname]),[[A,2,'뱅'],[B,1,null]]);
+  // Both boards are created in one statement here (same created_at), so compare without relying on their order.
+  assert.deepEqual(listed.map(b=>[b.id,b.tasks,b.nickname]).sort((x,y)=>x[0]<y[0]?-1:1),[[A,2,'뱅'],[B,1,null]]);
   await as(U2);
   assert.deepEqual(await ids(),[A]);
   await as(U3);
@@ -660,6 +662,20 @@ test('account recovery: Google and Kakao can both be linked to a board, either o
   assert.deepEqual((await one('select public.dday_account_unlink($1) as r',[otherCode])).r,{linked:false,providers:[]});   // no provider = all
   assert.deepEqual(await users(),[]);
   assert.equal((await one('select count(*)::int as n from app.boards')).n,2);
+
+  // One person whose Google and Kakao sign-ins Supabase merged into a single user: both kinds still link, and the user is kept until the last one is removed.
+  const U4='aaaaaaaa-0000-0000-0000-000000000004';
+  await db.exec(`insert into auth.users values ('${U4}'); insert into auth.identities(user_id,provider,last_sign_in_at) values ('${U4}','google',now()-interval '1 hour')`);
+  await as(U4);
+  assert.deepEqual((await one('select public.dday_account_link($1) as r',[otherCode])).r,{linked:true,provider:'google'});
+  await db.exec(`insert into auth.identities(user_id,provider) values ('${U4}','kakao')`);
+  assert.deepEqual((await one('select public.dday_account_link($1) as r',[otherCode])).r,{linked:true,provider:'kakao'});
+  assert.deepEqual(await state(otherCode),{linked:true,providers:['google','kakao']});
+  await one('select public.dday_account_unlink($1,$2)',[otherCode,'google']);
+  assert.deepEqual(await users(),[U4]);
+  await one('select public.dday_account_unlink($1,$2)',[otherCode,'kakao']);
+  assert.deepEqual(await users(),[]);
+
   await as('');
   await assert.rejects(db.query('select public.dday_account_forget()'),/not_signed_in/);
 });

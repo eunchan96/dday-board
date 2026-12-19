@@ -121,6 +121,7 @@ kbd {
 .btn.danger { color: var(--red); }
 .btn.linked { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 12%, transparent); }
 .btn.linked:hover { border-color: var(--green); }
+#acctRow .btn[data-provider] { min-width: 68px; }   /* "연결"과 "연결됨"이 같은 크기로 보이게 */
 .btn.icon { width: 36px; padding: 0; }
 
 input[type=text], input[type=password], input[type=search], input[type=date], input[type=time], textarea {
