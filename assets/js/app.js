@@ -1685,6 +1685,7 @@ async function finishAuthReturn() {
       toast(`구글 계정을 연결했어요${r.email ? ` · ${r.email}` : ''}`);
     } else if (r.purpose === 'recover') await recoverBoard(r);
   } catch (e) { toast(accountError(e)); }
+  finally { callAs(r.token, 'dday_account_forget', {}).catch(() => {}); }   // 연결된 보드가 없으면 구글 계정 기록을 남기지 않는다
 }
 
 async function copyPlain(text, note) {
@@ -2068,7 +2069,7 @@ function bind() {
   $('#meFriendCopy').addEventListener('click', () => copyPlain(studySummary().friendCode, '친구 코드를 복사했어요'));
   $('#acctBtn').addEventListener('click', async () => {
     if (accountLinked === false) { loginOrToast('link'); return; }
-    if (accountLinked && await confirmDialog({ title: '구글 계정 연결을 해제할까요?', message: '보드 코드를 잃어버리면 되찾을 수 없게 돼요. 보드의 일정과 기록은 그대로예요.', confirmText: '해제', danger: true })) {
+    if (accountLinked && await confirmDialog({ title: '구글 계정 연결을 해제할까요?', message: '보드 코드를 잃어버리면 되찾을 수 없게 돼요. 구글 계정 정보(이메일)는 삭제되고, 보드의 일정과 기록은 그대로예요.', confirmText: '해제', danger: true })) {
       try { await api.accountUnlink(state.code); accountLinked = false; paintAccount(); toast('구글 계정 연결을 해제했어요'); }
       catch (e) { toast(accountError(e)); }
     }

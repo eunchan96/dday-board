@@ -3072,4 +3072,6 @@ body[data-screen="settings"] .topbar .semester, body[data-screen="settings"] .to
 /* 처음 화면: 코드를 잃어버린 사람을 위한 구글 복구 */
 .connect-recover { display: block; margin: -2px auto 14px; padding: 8px 6px; border: 0; background: none; color: var(--pen); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .connect-recover:hover { text-decoration: underline; }
+.connect-legal { display: block; margin: 14px auto 0; width: max-content; font-size: 12.5px; color: var(--pencil-2); text-decoration: none; }
+.connect-legal:hover { color: var(--ink); text-decoration: underline; }
 .connect-recover[hidden] { display: none; }

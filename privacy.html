@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>개인정보처리방침 · S-DAY</title>
+<link rel="icon" href="assets/icons/icon.svg?v=s2" type="image/svg+xml">
+<style>
+  :root { --bg: #fff; --ink: #1b1f27; --sub: #5d6573; --rule: #e3e6ec; --pen: #3b6df0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14161b; --ink: #eceef2; --sub: #9aa2b1; --rule: #2a2e37; --pen: #7ea1ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 72px; }
+  a { color: var(--pen); }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 32px 0 8px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  p, li { color: var(--ink); }
+  .sub { color: var(--sub); font-size: 13px; margin: 0 0 8px; }
+  ul { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+  th { color: var(--sub); font-weight: 650; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <p class="sub"><a href="/">← S-DAY</a></p>
+  <h1>개인정보처리방침</h1>
+  <p class="sub">시행일 2026년 12월 19일</p>
+  <p>S-DAY(이하 "서비스")는 학생의 과제·시험 일정과 공부 기록을 한곳에서 관리하는 개인 프로젝트입니다. 가입 없이 <b>보드 코드</b> 하나로 쓰며, 꼭 필요한 정보만 처리합니다.</p>
+
+  <h2>1. 처리하는 정보</h2>
+  <table>
+    <tr><th>보드 코드</th><td>보드를 여는 열쇠입니다. 서버에는 코드 자체가 아니라 되돌릴 수 없는 해시값만 저장합니다.</td></tr>
+    <tr><th>일정·기록</th><td>이용자가 입력한 과제, 시험, 메모, 공부 시간과 기록, 친구 기능을 쓸 때의 닉네임·친구 관계, 설정값(과목 등).</td></tr>
+    <tr><th>학교 연동 정보</th><td>이용자가 학교 연동(스마트캠퍼스 등)을 켠 경우 일정을 가져오기 위한 주소와 가져온 일정.</td></tr>
+    <tr><th>알림 정보</th><td>푸시 알림을 켠 경우 브라우저가 발급한 알림 구독 정보.</td></tr>
+    <tr><th>구글 계정 (선택)</th><td>복구용으로 구글 계정을 연결한 경우에만, 계정 식별값과 이메일 주소. 구글 프로필 사진·연락처·그 밖의 구글 데이터는 가져오지 않습니다.</td></tr>
+    <tr><th>피드백 (선택)</th><td>이용자가 직접 보낸 피드백 글, 이용자가 적은 경우의 연락처, 브라우저 정보(user-agent). 보드 코드는 포함하지 않으며, 어느 보드에서 보냈는지는 내부 식별값으로만 연결됩니다.</td></tr>
+  </table>
+  <p>광고·분석용 추적 도구는 쓰지 않습니다.</p>
+
+  <h2>2. 이용 목적</h2>
+  <ul>
+    <li>일정과 공부 기록의 저장, 여러 기기에서의 동기화, 알림 발송</li>
+    <li>구글 계정은 보드 코드를 잃어버렸을 때 보드를 되찾는 용도로만 사용합니다.</li>
+    <li>피드백은 서비스 개선에만 사용합니다.</li>
+  </ul>
+
+  <h2>3. 구글 계정 연결</h2>
+  <ul>
+    <li>구글 로그인은 이용자가 설정에서 직접 연결하거나 처음 화면에서 "구글로 보드 찾기"를 눌렀을 때만 이뤄집니다.</li>
+    <li>로그인 토큰은 연결·복구를 끝내는 즉시 버리며 기기에 저장하지 않습니다.</li>
+    <li>보드를 되찾으면 보드 코드가 새로 발급되고 이전 코드는 더 쓸 수 없습니다.</li>
+    <li>설정 → 내 프로필에서 연결을 해제하면, 그 계정에 연결된 다른 보드가 없을 때 구글 계정 정보(이메일 포함)가 서버에서 함께 삭제됩니다. 로그인만 하고 연결하지 않은 경우에도 계정 기록을 남기지 않고 지웁니다.</li>
+  </ul>
+
+  <h2>4. AI 연결 (선택)</h2>
+  <p>ChatGPT, Claude, Gemini, Muse 등 AI 앱에서 일정을 읽도록 연결한 경우, 이용자가 승인 화면에서 보드 코드를 입력해 허용한 범위(일정 읽기. 선택 시 장소·메모 포함)만 해당 앱이 읽을 수 있습니다. 쓰기·수정 권한은 없으며, 설정에서 언제든 연결을 끊을 수 있습니다. 보드 코드는 연결 정보나 로그에 저장하지 않습니다.</p>
+
+  <h2>5. 보관과 삭제</h2>
+  <ul>
+    <li>정보는 이용자가 보드를 쓰는 동안 보관합니다.</li>
+    <li>앱 안에서 일정·기록을 삭제할 수 있으며, 구글 계정 정보는 위 3항대로 연결 해제 시 삭제됩니다.</li>
+    <li>보드 전체의 삭제를 원하면 설정 → 피드백으로 알려 주세요. 보드 코드를 확인할 수 있는 경우에 처리합니다.</li>
+  </ul>
+
+  <h2>6. 제3자 제공과 처리 위탁</h2>
+  <p>이용자의 정보를 제3자에게 판매하거나 제공하지 않습니다. 서비스 운영을 위해 아래 사업자의 인프라를 사용합니다.</p>
+  <ul>
+    <li>Supabase — 데이터베이스와 구글 로그인(Supabase Auth)</li>
+    <li>Vercel — 웹 서비스 호스팅과 서버 함수</li>
+    <li>Google — 구글 로그인(이용자가 선택한 경우)</li>
+  </ul>
+
+  <h2>7. 이용자의 권리</h2>
+  <p>이용자는 언제든 자신의 정보를 확인·수정·삭제할 수 있고, 구글 계정 연결과 AI 연결을 해제할 수 있습니다. 보드 코드는 타인에게 알려 주지 마세요. 코드를 아는 사람은 보드를 열 수 있습니다.</p>
+
+  <h2>8. 문의와 변경</h2>
+  <p>문의는 앱의 설정 → 피드백으로 보내 주세요. 이 방침이 바뀌면 이 페이지에 시행일과 함께 게시합니다.</p>
+</main>
+</body>
+</html>

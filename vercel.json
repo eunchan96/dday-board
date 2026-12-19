@@ -9,6 +9,10 @@
       "destination": "/api/mcp-oauth/metadata"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
       "source": "/embed",
       "destination": "/embed.html"
     },

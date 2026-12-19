@@ -575,6 +575,8 @@ test('account recovery: link a board to a signed-in account, list it, and recove
     create function extensions.gen_random_bytes(n int) returns bytea language sql volatile as
       $$ select decode(substr(md5(random()::text||clock_timestamp()::text)||md5(random()::text||clock_timestamp()::text),1,n*2),'hex') $$;
     create schema auth;
+    create table auth.users(id uuid primary key);
+    insert into auth.users values ('${U1}'),('${U2}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
     create schema app;
     revoke all on schema app from public,anon,authenticated;
@@ -595,6 +597,7 @@ test('account recovery: link a board to a signed-in account, list it, and recove
     insert into app.study_profiles values ('${A}','뱅');
   `);
   await db.exec(await readFile(new URL('../supabase/migrations/20261216200000_account_recovery.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261219100000_account_forget.sql',import.meta.url),'utf8'));
   const as=uid=>db.query("select set_config('test.uid',$1,false)",[uid]);
   const one=async (sql,args=[])=>(await db.query(sql,args)).rows[0];
 
@@ -631,6 +634,20 @@ test('account recovery: link a board to a signed-in account, list it, and recove
   assert.equal((await one('select public.dday_account_state($1) as r',[fresh])).r.linked,false);
   await as(U1);
   assert.deepEqual((await one('select public.dday_account_boards() as r')).r.map(b=>b.id),[B]);
+
+  // The account record goes away with its last link; a sign-in that never linked is forgotten, one with a board is kept.
+  const users=async()=>(await db.query('select id from auth.users order by id')).rows.map(r=>r.id);
+  assert.deepEqual(await users(),[U1,U2]);
+  await as(U2);
+  assert.deepEqual((await one('select public.dday_account_forget() as r')).r,{forgotten:true});
+  assert.deepEqual(await users(),[U1]);
+  await as(U1);
+  assert.deepEqual((await one('select public.dday_account_forget() as r')).r,{forgotten:false});
+  assert.equal((await one('select public.dday_account_unlink($1) as r',[otherCode])).r.linked,false);
+  assert.deepEqual(await users(),[]);
+  assert.equal((await one('select count(*)::int as n from app.boards')).n,2);
+  await as('');
+  await assert.rejects(db.query('select public.dday_account_forget()'),/not_signed_in/);
 });
 
 test('Google sign-in: PKCE challenge, the verifier lives only until the return, errors are not exchanged',async ()=>{
