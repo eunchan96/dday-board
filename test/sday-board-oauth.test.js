@@ -650,7 +650,7 @@ test('account recovery: link a board to a signed-in account, list it, and recove
   await assert.rejects(db.query('select public.dday_account_forget()'),/not_signed_in/);
 });
 
-test('Google sign-in: PKCE challenge, the verifier lives only until the return, errors are not exchanged',async ()=>{
+test('Google/Kakao sign-in: PKCE challenge, the verifier lives only until the return, errors are not exchanged',async ()=>{
   const store=new Map();
   const saved={sessionStorage:globalThis.sessionStorage,location:globalThis.location,history:globalThis.history,fetch:globalThis.fetch};
   let went;
@@ -659,7 +659,7 @@ test('Google sign-in: PKCE challenge, the verifier lives only until the return, 
   globalThis.history={replaceState(){}};
   try {
     const account=await import('../assets/js/account.js');
-    await account.startGoogleLogin('link');
+    await account.startLogin('google','link');
     const url=new URL(went);
     assert.equal(url.origin+url.pathname,'https://azwiggxcvmeppkfvdbln.supabase.co/auth/v1/authorize');
     assert.equal(url.searchParams.get('provider'),'google');
@@ -669,28 +669,36 @@ test('Google sign-in: PKCE challenge, the verifier lives only until the return, 
     assert.equal(purpose,'link');
     assert.equal(verifier.length,64);
     assert.equal(url.searchParams.get('code_challenge'),createHash('sha256').update(verifier).digest('base64url'));
+    // Kakao uses the same flow; an unknown provider never leaves the page. Put the Google attempt back afterwards.
+    const firstAttempt=store.get('sday.auth');
+    await account.startLogin('kakao','recover');
+    assert.equal(new URL(went).searchParams.get('provider'),'kakao');
+    went=undefined;
+    await assert.rejects(account.startLogin('evil','link'),/unknown_provider/);
+    assert.equal(went,undefined);
+    store.set('sday.auth',firstAttempt);
 
     // Coming back with a code: exchange it with the stored verifier, then forget the verifier.
     globalThis.location={...globalThis.location,search:'?code=abc123'};
     let sent;
     globalThis.fetch=async (u,init)=>{ sent={u:String(u),body:JSON.parse(init.body)}; return Response.json({access_token:'tok',user:{email:'a@example.com'}}); };
-    assert.deepEqual(await account.finishGoogleLogin(),{purpose:'link',token:'tok',email:'a@example.com'});
+    assert.deepEqual(await account.finishLogin(),{purpose:'link',token:'tok',email:'a@example.com'});
     assert.match(sent.u,/auth\/v1\/token\?grant_type=pkce$/);
     assert.deepEqual(sent.body,{auth_code:'abc123',code_verifier:verifier});
     assert.equal(store.has('sday.auth'),false);
     // A return this browser did not start is ignored (no stored verifier).
-    assert.equal(await account.finishGoogleLogin(),null);
+    assert.equal(await account.finishLogin(),null);
 
     // An error from Google is reported and nothing is exchanged.
     store.set('sday.auth',JSON.stringify({verifier:'v',purpose:'link',at:Date.now()}));
     globalThis.location={...globalThis.location,search:'?error=access_denied&error_description=denied'};
     sent=undefined;
-    assert.deepEqual(await account.finishGoogleLogin(),{error:'denied'});
+    assert.deepEqual(await account.finishLogin(),{error:'denied'});
     assert.equal(sent,undefined);
     // An old attempt expires.
     store.set('sday.auth',JSON.stringify({verifier:'v',purpose:'recover',at:Date.now()-11*60*1000}));
     globalThis.location={...globalThis.location,search:'?code=late'};
-    assert.deepEqual(await account.finishGoogleLogin(),{error:'expired'});
+    assert.deepEqual(await account.finishLogin(),{error:'expired'});
     assert.equal(sent,undefined);
   } finally { Object.assign(globalThis,saved); }
 });
