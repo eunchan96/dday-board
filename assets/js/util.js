@@ -46,6 +46,12 @@ export function fmtDuration(ms) {
 }
 
 export const isExam = t => t.kind === 'exam';
+// 시간순 정렬: 같은 날 안에서는 시각이 있는 것을 시각 순으로, 종일은 맨 뒤 (날짜가 다르면 그냥 시각 순)
+export const byTime = (a, b) => {
+  const da = new Date(a.due), db = new Date(b.due);
+  if (!!a.allDay !== !!b.allDay && da.toDateString() === db.toDateString()) return a.allDay ? 1 : -1;
+  return da - db;
+};
 // 마감이 아닌 기타 일정 (휴강 · 약속 등). 기타의 '할 일'은 마감이 있어서 제외
 export const isEvent = t => t.kind === 'etc' && t.etcType !== 'todo';
 // 일정이 끝났는지 (끝나는 시각이 있으면 그때, 없으면 시작 시각 기준. 종일은 그날 끝)

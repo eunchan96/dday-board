@@ -2,7 +2,7 @@
 
 import {
   h, dday, fmtDate, fmtShort, fmtDuration, displayTitle, groupOf, GROUPS, subjectColor,
-  startOfDay, addDays, sameDay, dayKey, WEEK, isExam, isEvent, examOver, timeRange, shortSubject, etcLabel, etcColor, shortLabel, isLecture,
+  startOfDay, addDays, sameDay, dayKey, WEEK, isExam, isEvent, byTime, examOver, timeRange, shortSubject, etcLabel, etcColor, shortLabel, isLecture,
 } from './util.js';
 
 const ICON_STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.1l5-.7z"/></svg>';
@@ -14,7 +14,7 @@ function svg(markup) {
   return t.content.firstChild;
 }
 
-const byDue = (a, b) => new Date(a.due) - new Date(b.due);
+const byDue = byTime;   // 같은 날 안에서는 종일을 맨 뒤로
 
 // "제출: 보고서.pdf 외 1개" 또는 "제출함"
 function submissionLine(t) {
